@@ -244,3 +244,18 @@ test('Copa do Dia: chave 1x8/4x5/2x7/3x6, sempre há campeão e o prêmio fecha'
   assert.equal(tie.penalties, true);
   assert.equal(tie.winner, 'c1');
 });
+
+test('acesso: G-3 sobe só com a poupança da divisão de cima; Z-4 cai; saque abaixo do mínimo desce', async () => {
+  const { nextDivision, canJoinEntry, DIVISIONS } = await import('../src/index.ts');
+  const C = DIVISIONS.C.minLockedUsd;
+  assert.deepEqual(nextDivision('D', 1, C), { division: 'C', movement: 'promoted', missingUsd: 0 });
+  assert.deepEqual(nextDivision('D', 3, C - 15), { division: 'D', movement: 'promotion_blocked', missingUsd: 15 });
+  assert.equal(nextDivision('D', 4, 1e9).movement, 'stays');
+  assert.equal(nextDivision('D', 20, 1e9).movement, 'stays'); // não há divisão abaixo da D
+  assert.deepEqual(nextDivision('C', 17, C), { division: 'D', movement: 'relegated', missingUsd: 0 });
+  assert.equal(nextDivision('A', 1, 1e9).movement, 'stays');
+  // Na Série B com saldo que só cobre a C: desce para a C mesmo no G-3.
+  assert.deepEqual(nextDivision('B', 1, C), { division: 'C', movement: 'underfunded', missingUsd: 0 });
+  assert.ok(canJoinEntry(DIVISIONS.D.minLockedUsd));
+  assert.ok(!canJoinEntry(DIVISIONS.D.minLockedUsd - 0.01));
+});

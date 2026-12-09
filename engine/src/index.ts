@@ -8,3 +8,4 @@ export * from './bots.ts';
 export * from './dossier.ts';
 export * from './daycup.ts';
 export * from './sponsorship.ts';
+export * from './divisions.ts';

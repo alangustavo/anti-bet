@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import type { Transaction, Keypair } from '@solana/web3.js';
-import { zoneOf, type SeasonRound } from '@engine';
+import { DIVISIONS, zoneOf, type SeasonRound } from '@engine';
 import { useGame } from '../lib/store';
 import { buildSeason, NotEnoughDays, type SeasonData } from '../lib/season';
 import { CLUB_COLORS, fmtPct, USER_CLUB } from '../lib/squad';
@@ -319,7 +319,7 @@ function FinalReveal({ season }: { season: SeasonData }) {
         </p>
         <p className="small" style={{ margin: '10px 0 0' }}>
           {zone === 'promotion'
-            ? t.demo.promoText
+            ? t.demo.promoText(`$${DIVISIONS.C.minLockedUsd.toLocaleString('en-US')}`)
             : zone === 'relegation'
               ? t.demo.relegText
               : t.demo.midText}

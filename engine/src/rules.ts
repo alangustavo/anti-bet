@@ -76,20 +76,26 @@ export const YIELD_SPLIT_BPS = { first: 4000, second: 2200, third: 1300, worldCu
 export const WORLD_CUP_SPLIT_BPS = { first: 5000, second: 3000, third: 2000 } as const;
 
 /**
- * Divisões. Sem preço de passe: a restrição de escalação é a formação por volatilidade, e as
- * divisões se diferenciam pelo universo de ativos e pela entrada.
+ * Divisões = alocação de recursos (poupança). Para jogar uma divisão é preciso ter o mínimo
+ * travado no cofre; para subir, é preciso também terminar no G-3 da divisão de baixo.
+ * Cada divisão tem ainda seu universo de ativos.
  */
 export interface Division {
   id: DivisionId;
   name: string;
-  entryUsd: number;
+  /** Principal mínimo travado no cofre para jogar a divisão (USD). */
+  minLockedUsd: number;
 }
 
+/** Da base ao topo. */
+export const DIVISION_ORDER: DivisionId[] = ['D', 'C', 'B', 'A'];
+
+// PROVISÓRIO: valores a definir pelo produto (docs/IDEIAS.md).
 export const DIVISIONS: Record<DivisionId, Division> = {
-  D: { id: 'D', name: 'Série D', entryUsd: 0.1 },
-  C: { id: 'C', name: 'Série C', entryUsd: 0.5 },
-  B: { id: 'B', name: 'Série B', entryUsd: 2 },
-  A: { id: 'A', name: 'Série A', entryUsd: 5 },
+  D: { id: 'D', name: 'Série D', minLockedUsd: 10 },
+  C: { id: 'C', name: 'Série C', minLockedUsd: 50 },
+  B: { id: 'B', name: 'Série B', minLockedUsd: 200 },
+  A: { id: 'A', name: 'Série A', minLockedUsd: 1000 },
 };
 
 export const MAX_TRANSFERS_PER_ROUND = 3;

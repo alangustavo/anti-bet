@@ -14,9 +14,25 @@ Prazo do MVP: 15/12/2026.
 - A divisão representa quanto o usuário trava no cofre. Subir de divisão é poupar mais; o principal volta
   sempre inteiro e o rendimento cresce com ele.
 - Cada divisão também tem seu universo de ativos (Top 100, ações tokenizadas, mid-caps, cauda longa).
-- **Pendente:** os valores. Hoje são $0,10 / $0,50 / $2 / $5 (herdados da spec como "entrada"), pequenos
-  demais para a ideia de poupança. Definir o principal travado de cada divisão e se o acesso exige também
-  mérito (G-3) ou só o depósito.
+- Acesso é misto (decidido): para subir, terminar no G-3 **e** ter travado o mínimo da divisão de cima.
+  Quem é G-3 sem a poupança fica onde está; quem saca abaixo do mínimo da própria divisão desce.
+  Implementado em `engine/src/divisions.ts` (`nextDivision`).
+- **Pendente:** os valores. No código estão provisórios: D $10, C $50, B $200, A $1.000 travados.
+
+### Ranking geral (proposta em discussão)
+- Ideia: um ranking geral de todos os técnicos classifica cada um para a liga que vai jogar; o dinheiro
+  travado continua obrigatório para entrar.
+- Proposta de desenho:
+  - pontos de ranking por temporada, conforme a colocação e o peso da divisão (vencer a A vale mais que
+    vencer a D), mais bônus da Copa do Dia; temporadas antigas pesam menos (decaimento);
+  - no início da temporada, as vagas são preenchidas na ordem do ranking entre quem tem a poupança:
+    os 20 melhores com o mínimo da A jogam a A, os seguintes com o mínimo da B jogam a B, e assim por diante;
+  - quem tem ranking alto e pouca poupança joga a divisão mais alta que o saldo cobre;
+  - o G-3/Z-4 deixa de mover o jogador diretamente e passa a gerar pontos de ranking.
+- Vantagens: compara técnicos de ligas diferentes (Liga 1, Liga 2...), alimenta a vitrine do patrocínio e os
+  convites da Copa do Dia.
+- Perguntas abertas: o que gera pontos (só colocação, ou também retorno/drawdown); quantas temporadas
+  contam; quantas vagas por divisão; o que acontece com quem entra pela primeira vez (começa na D).
 
 ### Divisão do patrocínio: 30/40/10/20 — regra no motor (`sponsorship.ts`)
 - 30% técnico patrocinado, pago 1/38 por rodada em que ele entrega a escalação até 00:00 UTC.

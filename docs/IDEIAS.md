@@ -19,6 +19,20 @@ Prazo do MVP: 15/12/2026.
   Implementado em `engine/src/divisions.ts` (`nextDivision`).
 - **Pendente:** os valores. No código estão provisórios: D $10, C $50, B $200, A $1.000 travados.
 
+### Calendário de campeonatos (decidido) — datas no motor (`engine/src/calendar.ts`)
+- 6 temporadas por ano, bimestrais: no dia 1º de jan/mar/mai/jul/set/nov os jogadores travam a poupança e
+  são classificados para os campeonatos conforme o ranking geral e o valor travado.
+- 38 rodadas diárias (ex.: 1/jan a 7/fev). No dia seguinte, apuração dos prêmios de cada liga.
+- Até o próximo dia 1º: período de formação das ligas. Os melhores são convidados para o campeonato maior,
+  que exige mais poupança.
+- Dezembro: a última temporada termina em 8/dez e a apuração é em 9/dez. A Copa do Mundo vai de 10 a 31/dez com
+  os **32 melhores do ranking do ano** (que tenham a poupança mínima travada):
+  - fase de grupos: 8 grupos de 4, todos contra todos (3 rodadas);
+  - os 2 primeiros de cada grupo vão ao mata-mata de 16: oitavas, quartas, semis e final;
+  - prêmio do WorldCupVault: 50/30/20 (campeão, vice, 3º). Falta definir se há disputa de 3º lugar.
+- Falta implementar: fase de grupos e mata-mata da Copa (dá para reaproveitar o motor da Copa do Dia),
+  e a tela de calendário.
+
 ### Ranking geral (proposta em discussão)
 - Ideia: um ranking geral de todos os técnicos classifica cada um para a liga que vai jogar; o dinheiro
   travado continua obrigatório para entrar.

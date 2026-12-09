@@ -259,3 +259,20 @@ test('acesso: G-3 sobe só com a poupança da divisão de cima; Z-4 cai; saque a
   assert.ok(canJoinEntry(DIVISIONS.D.minLockedUsd));
   assert.ok(!canJoinEntry(DIVISIONS.D.minLockedUsd - 0.01));
 });
+
+test('calendário: 6 temporadas bimestrais de 38 dias e Copa do Mundo em dezembro', async () => {
+  const { seasonCalendar, calendarPhase } = await import('../src/index.ts');
+  const c = seasonCalendar(2027);
+  assert.equal(c.seasons.length, 6);
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  assert.equal(iso(c.seasons[0]!.lock), '2027-01-01');
+  assert.equal(iso(c.seasons[0]!.lastRound), '2027-02-07');
+  assert.equal(iso(c.seasons[5]!.lock), '2027-11-01');
+  assert.equal(iso(c.seasons[5]!.lastRound), '2027-12-08');
+  assert.equal(iso(c.worldCup.start), '2027-12-10');
+  // Toda temporada termina antes do travamento seguinte.
+  for (const s of c.seasons) if (s.nextLock) assert.ok(s.settle < s.nextLock);
+  assert.equal(calendarPhase(new Date('2027-01-15T12:00:00Z')).phase, 'season');
+  assert.equal(calendarPhase(new Date('2027-02-20T12:00:00Z')).phase, 'formation');
+  assert.equal(calendarPhase(new Date('2027-12-20T12:00:00Z')).phase, 'world_cup');
+});

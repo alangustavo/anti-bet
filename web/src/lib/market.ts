@@ -1,5 +1,4 @@
 import {
-  priceUniverse,
   riskProfile,
   scoutCard,
   stdevReturns,
@@ -37,8 +36,6 @@ export interface Asset {
   name: string;
   image: string;
   position: Position;
-  /** Passe em C$. */
-  price: number;
   usd: number;
   change24h: number;
   mcap: number;
@@ -100,18 +97,15 @@ export async function loadUniverse(): Promise<Asset[]> {
     liquidity: m.market_cap,
     volatility: vol.get(m.id)!,
   }));
-  const prices = new Map(priceUniverse(inputs).map((p) => [p.id, p.price]));
 
   return all
     .map((m, i) => {
-      const price = prices.get(m.id)!;
       return {
         id: m.id,
         symbol: m.symbol.toUpperCase(),
         name: m.name,
         image: m.image,
         position: position.get(m.id)!,
-        price,
         usd: m.current_price,
         change24h: inputs[i]!.change24h,
         mcap: m.market_cap,
@@ -119,7 +113,7 @@ export async function loadUniverse(): Promise<Asset[]> {
         volatility: vol.get(m.id)!,
         sparkline: m.sparkline_in_7d?.price ?? [],
         risk: riskProfile(vol.get(m.id)!),
-        scout: scoutCard(inputs[i]!, price),
+        scout: scoutCard(inputs[i]!),
       } satisfies Asset;
     })
     .sort((a, b) => b.mcap - a.mcap);

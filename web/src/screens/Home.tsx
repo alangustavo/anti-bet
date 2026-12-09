@@ -95,8 +95,9 @@ function Ladder() {
               <b>{t.home.divisionName(r.id)}</b> <span className="muted">· {r.extra}</span>
             </div>
             <div className="row small mono">
-              <span className="muted">C$ {d.budget}</span>
-              <span className={r.id === 'D' ? 'lime' : ''}>${d.entryUsd.toFixed(2)}</span>
+              <span className={r.id === 'D' ? 'lime' : ''}>
+                ${d.entryUsd.toFixed(2)} <span className="muted">{t.home.lockedLabel}</span>
+              </span>
               {r.id === 'D' && <span className="chip lime" style={{ padding: '2px 8px' }}>{t.home.you}</span>}
             </div>
           </motion.div>

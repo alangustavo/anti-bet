@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   validateLineup, isMirror, commitLineup, verifyCommit, teamPerformance, playLeagueMatch, scoreline,
-  doubleRoundRobin, simulateSeason, friendlyScore, FriendlyMatch, priceUniverse, botLineup, LEAGUE,
+  doubleRoundRobin, simulateSeason, friendlyScore, FriendlyMatch, botLineup, LEAGUE,
 } from '../src/index.ts';
 import { team, flat, IDS, pool } from './fixtures.ts';
 
@@ -80,18 +80,22 @@ test('turno e returno: 38 rodadas, todos se enfrentam 2x com mando trocado', () 
   }
 });
 
-test('bots respeitam formação, teto e orçamento da Série D', () => {
-  const prices = Object.fromEntries(pool.map((a) => [a.id, a.price]));
+test('bots respeitam formação e o universo da divisão', () => {
+  const universe = new Set(pool.map((a) => a.id));
   for (let i = 0; i < 30; i++) {
-    const l = botLineup(`bot${i}`, pool, 'D', 'seed');
-    assert.deepEqual(validateLineup(l, 'D', prices), [], `bot${i}`);
+    const l = botLineup(`bot${i}`, pool, 'seed');
+    assert.deepEqual(validateLineup(l, universe), [], `bot${i}`);
   }
-  assert.deepEqual(botLineup('x', pool, 'D', 's'), botLineup('x', pool, 'D', 's'));
+  assert.deepEqual(botLineup('x', pool, 's'), botLineup('x', pool, 's'));
+  const outside = botLineup('y', pool, 's');
+  outside.picks[0]!.assetId = 'fora';
+  outside.captain = outside.picks[1]!.assetId;
+  assert.deepEqual(validateLineup(outside, universe).map((e) => e.code), ['universe']);
 });
 
 test('temporada simulada completa', () => {
   const clubs = Array.from({ length: 20 }, (_, i) => `c${i}`);
-  const lineups = Object.fromEntries(clubs.map((c) => [c, botLineup(c, pool, 'D', 'season')]));
+  const lineups = Object.fromEntries(clubs.map((c) => [c, botLineup(c, pool, 'season')]));
   let s = 1;
   const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const days = Array.from({ length: 38 }, () => Object.fromEntries(pool.map((a) => [a.id, (rand() - 0.5) * 0.1])));
@@ -124,13 +128,20 @@ test('amistoso: gol a cada +0,15%, contra-ataque e gol contra', () => {
   assert.ok(pr.homeRet > pr.awayRet);
 });
 
-test('precificação fica entre C$ 5 e C$ 50 e respeita tamanho', () => {
-  const p = priceUniverse([
-    { id: 'big', size: 1e12, change24h: 0, volume24h: 1e10, liquidity: 1e12, volatility: 0.02 },
-    { id: 'small', size: 1e6, change24h: 0, volume24h: 1e5, liquidity: 1e6, volatility: 0.02 },
-  ]);
-  assert.ok(p[0]!.price > p[1]!.price);
-  assert.ok(p.every((x) => x.price >= 5 && x.price <= 50));
+test('patrocínio: 30/40/10/20, renda do técnico por rodada e prêmio da liga 40:22:13', async () => {
+  const { sponsorshipSplit, coachEarnings, leaguePrizeSplit } = await import('../src/index.ts');
+  const s = sponsorshipSplit(4_900); // $49,00 em centavos
+  assert.deepEqual(s, { coach: 1470, leaguePrize: 1960, worldCup: 490, platform: 980 });
+  assert.equal(s.coach + s.leaguePrize + s.worldCup + s.platform, 4_900);
+  const odd = sponsorshipSplit(1_001);
+  assert.equal(odd.coach + odd.leaguePrize + odd.worldCup + odd.platform, 1_001);
+  assert.equal(coachEarnings(3_800, 19), 1_900);
+  assert.equal(coachEarnings(3_800, 50), 3_800);
+  assert.equal(coachEarnings(3_800, 0), 0);
+  const p = leaguePrizeSplit(7_500);
+  assert.deepEqual(p, { first: 4_000, second: 2_200, third: 1_300 });
+  const q = leaguePrizeSplit(1_000);
+  assert.equal(q.first + q.second + q.third, 1_000);
 });
 
 test('short inverte o retorno, inclusive do capitão', () => {
@@ -175,11 +186,10 @@ test('amistoso: atacante short que dispara vira gol contra', () => {
 });
 
 test('bots às vezes ficam short e seguem válidos', () => {
-  const prices = Object.fromEntries(pool.map((a) => [a.id, a.price]));
-  const all = Array.from({ length: 40 }, (_, i) => botLineup(`bot${i}`, pool, 'D', 'ls'));
+  const all = Array.from({ length: 40 }, (_, i) => botLineup(`bot${i}`, pool, 'ls'));
   assert.ok(all.some((l) => l.picks.some((p) => p.side === 'short')));
   assert.ok(all.every((l) => l.picks.find((p) => p.position === 'GK')!.side === 'long'));
-  assert.ok(all.every((l) => validateLineup(l, 'D', prices).length === 0));
+  assert.ok(all.every((l) => validateLineup(l).length === 0));
 });
 
 test('validação devolve códigos traduzíveis', () => {

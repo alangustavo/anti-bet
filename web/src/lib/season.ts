@@ -1,4 +1,4 @@
-import { botLineup, dailyReturns, DIVISIONS, LEAGUE, simulateSeason, type Lineup, type Returns, type SeasonRound } from '@engine';
+import { botLineup, dailyReturns, LEAGUE, simulateSeason, type Lineup, type Returns, type SeasonRound } from '@engine';
 import { dailyCloses, pool, type Asset } from './market';
 import { BOT_IDS, CLUB_IDS, OTHER_CLUBS, toPool, USER_CLUB } from './squad';
 
@@ -13,13 +13,15 @@ export interface SeasonData {
   assets: number;
 }
 
-/** Ativos da liga: goleiros + os mais baratos de cada linha (para os bots caberem no orçamento) + o elenco do usuário. */
+/**
+ * Ativos da temporada simulada: os de maior market cap de cada posição + o elenco do usuário.
+ * Limita as chamadas de velas diárias à CoinGecko (cerca de 40 ativos em vez de 100).
+ */
 function seasonPool(assets: Asset[], lineup: Lineup): Asset[] {
-  const cap = DIVISIONS.D.maxPrice ?? Infinity;
   const pick = (pos: Asset['position'], n: number) =>
     assets
       .filter((a) => a.position === pos)
-      .sort((a, b) => (a.price <= cap ? 0 : 1) - (b.price <= cap ? 0 : 1) || a.price - b.price)
+      .sort((a, b) => b.mcap - a.mcap)
       .slice(0, n);
   const ids = new Set([...pick('GK', 3), ...pick('DEF', 12), ...pick('MID', 12), ...pick('FWD', 14)].map((a) => a.id));
   lineup.picks.forEach((p) => ids.add(p.assetId));
@@ -59,8 +61,8 @@ export async function buildSeason(assets: Asset[], lineup: Lineup, offset: numbe
   const p = toPool(league);
   const seed = `temporada-${window[0]}`;
   const lineups: Record<string, Lineup> = { [USER_CLUB]: lineup };
-  for (const id of BOT_IDS) lineups[id] = botLineup(id, p, 'D', seed);
-  for (const c of OTHER_CLUBS) lineups[c.id] = botLineup(c.id, p, 'D', seed);
+  for (const id of BOT_IDS) lineups[id] = botLineup(id, p, seed);
+  for (const c of OTHER_CLUBS) lineups[c.id] = botLineup(c.id, p, seed);
   const rounds = simulateSeason(CLUB_IDS, (c) => lineups[c]!, returns);
   return { rounds, lineups, returns, from: new Date(window[0]! * 86_400_000), to: new Date(window.at(-1)! * 86_400_000), assets: league.length };
 }

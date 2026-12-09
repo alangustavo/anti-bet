@@ -55,8 +55,17 @@ export const DAY_CUP = {
   prizeBps: { first: 6000, second: 2500, semi: 750 },
 } as const;
 
-/** Contrato de patrocínio: vale a temporada e a maior parte do valor vira prêmio. */
-export const SPONSORSHIP = { seasonRounds: 38, toPrizesBps: 8000 } as const;
+/**
+ * Contrato de patrocínio (vale a temporada), em basis points:
+ * - 30% técnico patrocinado: renda paga 1/38 por rodada em que ele entrega a escalação;
+ * - 40% prêmio da liga: direto ao top 3, na proporção 40:22:13 (não passa de novo pelo split do yield);
+ * - 10% WorldCupVault;
+ * - 20% plataforma (quem coleta, organiza e entrega os dados).
+ */
+export const SPONSORSHIP = {
+  seasonRounds: 38,
+  bps: { coach: 3000, leaguePrize: 4000, worldCup: 1000, platform: 2000 },
+} as const;
 
 export const CAPTAIN_MULT = { home: 2.5, away: 2.0, neutral: 2.0 } as const;
 /** Fora de casa: GK e DEF têm perdas reduzidas a 50%. */
@@ -66,24 +75,23 @@ export const AWAY_SHIELD = 0.5;
 export const YIELD_SPLIT_BPS = { first: 4000, second: 2200, third: 1300, worldCup: 2000, treasury: 500 } as const;
 export const WORLD_CUP_SPLIT_BPS = { first: 5000, second: 3000, third: 2000 } as const;
 
+/**
+ * Divisões. Sem preço de passe: a restrição de escalação é a formação por volatilidade, e as
+ * divisões se diferenciam pelo universo de ativos e pela entrada.
+ */
 export interface Division {
   id: DivisionId;
   name: string;
   entryUsd: number;
-  budget: number;
-  /** Teto de passe por ativo em C$; null = sem teto. */
-  maxPrice: number | null;
 }
 
 export const DIVISIONS: Record<DivisionId, Division> = {
-  D: { id: 'D', name: 'Série D', entryUsd: 0.1, budget: 100, maxPrice: 12 },
-  C: { id: 'C', name: 'Série C', entryUsd: 0.5, budget: 160, maxPrice: 22 },
-  B: { id: 'B', name: 'Série B', entryUsd: 2, budget: 240, maxPrice: 35 },
-  A: { id: 'A', name: 'Série A', entryUsd: 5, budget: 350, maxPrice: null },
+  D: { id: 'D', name: 'Série D', entryUsd: 0.1 },
+  C: { id: 'C', name: 'Série C', entryUsd: 0.5 },
+  B: { id: 'B', name: 'Série B', entryUsd: 2 },
+  A: { id: 'A', name: 'Série A', entryUsd: 5 },
 };
 
-export const PRICE_MIN = 5;
-export const PRICE_MAX = 50;
 export const MAX_TRANSFERS_PER_ROUND = 3;
 /** Liquidez mínima para pools da cauda longa (filtro anti-fraude). */
 export const MIN_POOL_LIQUIDITY_USD = 100_000;

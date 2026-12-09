@@ -43,11 +43,10 @@ export function GameProvider({ children }: { children: ReactNode }) {
       .then((list) => {
         setAssets(list);
         const map = new Map(list.map((a) => [a.id, a]));
-        const prices = Object.fromEntries(list.map((a) => [a.id, a.price]));
         const saved = loadLineup();
-        // Escalação salva só vale se todos os ativos ainda estão no mercado e ela é válida.
-        const ok = saved && saved.picks.every((p) => map.has(p.assetId)) && validateLineup(saved, 'D', prices).length === 0;
-        setLineupState(ok ? saved : autoLineup(list, 'D', 'primeira-escalacao'));
+        // Escalação salva só vale se todos os ativos ainda estão no universo e ela é válida.
+        const ok = saved && validateLineup(saved, new Set(map.keys())).length === 0;
+        setLineupState(ok ? saved : autoLineup(list, 'primeira-escalacao'));
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => setLoading(false));

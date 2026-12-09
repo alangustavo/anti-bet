@@ -3,24 +3,28 @@
 Backlog de produto do Anti-Bet. O que está aqui **não** está implementado, a menos que diga o contrário.
 Prazo do MVP: 15/12/2026.
 
-## Decisões pendentes
+## Decisões tomadas (09/12)
 
-### Tirar o preço (C$) dos jogadores
-- Proposta: remover orçamento, teto por ativo e a barra de C$ do Elenco. A formação por volatilidade
-  (GK/DEF/MID/FWD) já força a diversificação de risco; o placar é em retorno percentual, então o preço
-  não muda o jogo. O preço causou o bug do orçamento estourado (09/12).
-- Manter no scout: market cap, liquidez e Volume/Liquidez (parte educativa).
-- Divisões passam a se diferenciar só pelo universo de ativos (Top 100, ações tokenizadas, mid-caps, cauda longa).
-- O contrato on-chain não usa preço.
+### Sem preço (C$) nos jogadores — implementado
+- Sem orçamento nem teto por ativo. A restrição é a formação por volatilidade (GK/DEF/MID/FWD) e os pesos
+  de 3% a 20%. O placar é em retorno percentual, então o preço não mudava o jogo.
+- O scout mantém market cap, liquidez e Volume/Liquidez (parte educativa).
 
-### Divisão do dinheiro do patrocínio
-- Hoje: nenhum dinheiro circula; a tela diz "80% vira prêmio" (`SPONSORSHIP.toPrizesBps`) e os 20% não estão
-  definidos. O técnico patrocinado não recebe nada.
-- Proposta para o contrato de um técnico (temporada):
-  - 50% renda do técnico, paga 1/38 por rodada, só nos dias em que ele entrega a escalação até 00:00 UTC;
-  - 40% prêmio da liga dele, via `accrue_yield` (segue o split 40/22/13/20/5);
-  - 10% protocolo.
-- Contrato da liga: 90% prêmio da liga + 10% protocolo, ou a renda dividida entre os técnicos humanos (bots não recebem).
+### Divisões = alocação de recursos (poupança)
+- A divisão representa quanto o usuário trava no cofre. Subir de divisão é poupar mais; o principal volta
+  sempre inteiro e o rendimento cresce com ele.
+- Cada divisão também tem seu universo de ativos (Top 100, ações tokenizadas, mid-caps, cauda longa).
+- **Pendente:** os valores. Hoje são $0,10 / $0,50 / $2 / $5 (herdados da spec como "entrada"), pequenos
+  demais para a ideia de poupança. Definir o principal travado de cada divisão e se o acesso exige também
+  mérito (G-3) ou só o depósito.
+
+### Divisão do patrocínio: 30/40/10/20 — regra no motor (`sponsorship.ts`)
+- 30% técnico patrocinado, pago 1/38 por rodada em que ele entrega a escalação até 00:00 UTC.
+- 40% prêmio da liga do técnico, direto ao top 3 na proporção 40:22:13 (não passa de novo pelo split do yield).
+- 10% WorldCupVault.
+- 20% plataforma, que coleta, organiza e entrega os dados.
+- Ainda não há dinheiro circulando: falta a instrução on-chain de patrocínio.
+- Contrato da liga (20 configurações): divisão a definir.
 
 ## Ideias para depois do MVP
 

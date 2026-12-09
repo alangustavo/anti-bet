@@ -1,10 +1,9 @@
 import type { Lineup, Pick } from './lineup.ts';
-import { DIVISIONS, FORMATION, WEIGHT_MIN, type DivisionId, type Position } from './rules.ts';
+import { FORMATION, WEIGHT_MIN, type Position } from './rules.ts';
 
 export interface PoolAsset {
   id: string;
   position: Position;
-  price: number;
 }
 
 /** PRNG determinístico (mulberry32): mesmos bots no navegador e na OrangePi. */
@@ -44,44 +43,20 @@ export function randomWeights(n: number, rand: () => number): number[] {
 }
 
 /**
- * Escalação de bot respeitando formação, teto e orçamento da divisão. Escolhe primeiro os
- * mais baratos que couberem em ordem aleatória, então sempre fecha o orçamento se houver
- * jogadores suficientes no pool.
+ * Escalação de bot: respeita a formação e sorteia os ativos de cada posição no universo da
+ * divisão (`pool`). Determinística pela semente.
  */
-export function botLineup(clubId: string, pool: PoolAsset[], division: DivisionId, seed: string): Lineup {
+export function botLineup(clubId: string, pool: PoolAsset[], seed: string): Lineup {
   const rand = rng(`${seed}:${clubId}`);
-  const div = DIVISIONS[division];
-  const allowed = pool.filter((a) => div.maxPrice === null || a.price <= div.maxPrice);
   const chosen: PoolAsset[] = [];
-  let spent = 0;
-  const positions = Object.keys(FORMATION) as Position[];
-  const need = positions.flatMap((pos) => Array.from({ length: FORMATION[pos] }, () => pos));
-
-  // Custo mínimo das vagas restantes (os N mais baratos distintos por posição), sem o candidato.
-  const reserveFor = (rest: Position[], candidate: PoolAsset) =>
-    positions.reduce((sum, pos) => {
-      const slots = rest.filter((p) => p === pos).length;
-      const prices = allowed
-        .filter((a) => a.position === pos && a !== candidate && !chosen.includes(a))
-        .map((a) => a.price)
-        .sort((x, y) => x - y)
-        .slice(0, slots);
-      return sum + (prices.length < slots ? Infinity : prices.reduce((s, p) => s + p, 0));
-    }, 0);
-
-  need.forEach((pos, idx) => {
-    const rest = need.slice(idx + 1);
-    const candidates = shuffle(
-      allowed.filter(
-        (a) => a.position === pos && !chosen.includes(a) && spent + a.price + reserveFor(rest, a) <= div.budget,
-      ),
+  for (const pos of Object.keys(FORMATION) as Position[]) {
+    const options = shuffle(
+      pool.filter((a) => a.position === pos),
       rand,
-    );
-    const pick = candidates[0] ?? allowed.filter((a) => a.position === pos && !chosen.includes(a)).sort((a, b) => a.price - b.price)[0];
-    if (!pick) throw new Error(`Pool sem ativos suficientes para ${pos}.`);
-    chosen.push(pick);
-    spent += pick.price;
-  });
+    ).slice(0, FORMATION[pos]);
+    if (options.length < FORMATION[pos]) throw new Error(`Pool sem ativos suficientes para ${pos}.`);
+    chosen.push(...options);
+  }
 
   const weights = randomWeights(chosen.length, rand);
   // Bots também apostam na queda: mais comum entre atacantes (voláteis), raro na defesa, nunca no gol.

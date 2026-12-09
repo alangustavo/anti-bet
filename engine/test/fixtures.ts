@@ -19,8 +19,8 @@ export const flat = (ids: string[], r: number) => Object.fromEntries(ids.map((id
 export const IDS = ['gk', 'd1', 'd2', 'd3', 'm1', 'm2', 'm3', 'f1', 'f2', 'f3', 'f4'];
 
 export const pool: PoolAsset[] = [
-  ...Array.from({ length: 4 }, (_, i) => ({ id: `gk${i}`, position: 'GK' as const, price: 8 + i })),
-  ...Array.from({ length: 10 }, (_, i) => ({ id: `def${i}`, position: 'DEF' as const, price: 6 + i })),
-  ...Array.from({ length: 10 }, (_, i) => ({ id: `mid${i}`, position: 'MID' as const, price: 7 + i })),
-  ...Array.from({ length: 14 }, (_, i) => ({ id: `fwd${i}`, position: 'FWD' as const, price: 5 + i })),
+  ...Array.from({ length: 4 }, (_, i) => ({ id: `gk${i}`, position: 'GK' as const })),
+  ...Array.from({ length: 10 }, (_, i) => ({ id: `def${i}`, position: 'DEF' as const })),
+  ...Array.from({ length: 10 }, (_, i) => ({ id: `mid${i}`, position: 'MID' as const })),
+  ...Array.from({ length: 14 }, (_, i) => ({ id: `fwd${i}`, position: 'FWD' as const })),
 ];

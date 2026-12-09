@@ -100,7 +100,7 @@ function useTodayLineups(): Record<string, Lineup> {
     if (!assets.length || !lineup) return {};
     const p = toPool(assets);
     const out: Record<string, Lineup> = { [USER_CLUB]: lineup };
-    for (const id of ALL_COACHES) if (id !== USER_CLUB) out[id] = botLineup(id, p, 'D', `dia-${day}-${id}`);
+    for (const id of ALL_COACHES) if (id !== USER_CLUB) out[id] = botLineup(id, p, `dia-${day}-${id}`);
     return out;
   }, [assets, lineup, day]);
 }

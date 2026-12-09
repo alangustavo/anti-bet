@@ -38,7 +38,7 @@ export default function Friendly() {
   const timer = useRef<number | null>(null);
 
   const rivalLineup: Lineup | null = useMemo(
-    () => (assets.length ? botLineup(rival, toPool(assets), 'D', `amistoso-${rival}`) : null),
+    () => (assets.length ? botLineup(rival, toPool(assets), `amistoso-${rival}`) : null),
     [assets, rival],
   );
 

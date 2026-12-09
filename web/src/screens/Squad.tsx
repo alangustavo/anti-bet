@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState, type ReactNode } from 'react';
-import { DIVISIONS, sideOf, validateLineup, WEIGHT_MAX, WEIGHT_MIN, type Pick, type Position } from '@engine';
+import { sideOf, validateLineup, WEIGHT_MAX, WEIGHT_MIN, type Pick, type Position } from '@engine';
 import { useGame } from '../lib/store';
 import { useI18n } from '../lib/i18n';
 import type { Asset } from '../lib/market';
-import { fmtPct, fmtUsd, lineupCost, setWeight, sideCount, swapAsset, toggleSide } from '../lib/squad';
-import { Sheet, Sparkline, AnimatedNumber } from '../components/ui';
+import { fmtPct, fmtUsd, setWeight, sideCount, swapAsset, toggleSide } from '../lib/squad';
+import { Sheet, Sparkline } from '../components/ui';
 import { haptic, ping } from '../lib/fx';
 
 const SLOTS: Record<Position, { y: number; xs: number[] }> = {
@@ -34,10 +34,6 @@ export function ScoutBody({ asset, footer, short }: { asset: Asset; footer?: Rea
           <div className="muted small">
             {asset.name} · {t.positions[asset.position]}
           </div>
-        </div>
-        <div style={{ textAlign: 'right' }}>
-          <div className="eyebrow">{t.squad.passe}</div>
-          <div className="mono lime" style={{ fontSize: 24, fontWeight: 800 }}>C$ {asset.price}</div>
         </div>
       </div>
 
@@ -85,10 +81,8 @@ export default function Squad() {
   const [market, setMarket] = useState<Position | null>(null);
   const [candidate, setCandidate] = useState<Asset | null>(null);
 
-  const div = DIVISIONS.D;
-  const prices = useMemo(() => Object.fromEntries(assets.map((a) => [a.id, a.price])), [assets]);
-  const cost = lineup ? lineupCost(lineup, byId) : 0;
-  const errors = lineup ? validateLineup(lineup, 'D', prices) : [];
+  const universe = useMemo(() => new Set(assets.map((a) => a.id)), [assets]);
+  const errors = lineup ? validateLineup(lineup, universe) : [];
 
   if (error) return <div className="card mt16">{t.common.loadError(error)}</div>;
   if (loading || !lineup) return <SquadSkeleton />;
@@ -122,16 +116,7 @@ export default function Squad() {
 
       <div className="card mt12" style={{ padding: 12 }}>
         <div className="row between small">
-          <span className="muted">{t.squad.budget}</span>
-          <span className="mono">
-            <AnimatedNumber value={cost} format={(v) => `C$ ${v.toFixed(1)}`} /> <span className="muted">/ {div.budget}</span>
-          </span>
-        </div>
-        <div className={`budget mt8 ${cost > div.budget ? 'over' : ''}`}>
-          <motion.div animate={{ width: `${Math.min(100, (cost / div.budget) * 100)}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} />
-        </div>
-        <div className="row between small mt8">
-          <span className="muted">{t.squad.cap(div.maxPrice ?? 0)}</span>
+          <span className="muted">{t.squad.formationHint}</span>
           {firstError ? (
             <span className="down">{t.lineupErrors[firstError.code](firstError)}</span>
           ) : (
@@ -190,7 +175,7 @@ export default function Squad() {
                 </AnimatePresence>
                 <div className="name">{a?.symbol ?? p.assetId}</div>
                 <div className="meta">
-                  {(p.weight * 100).toFixed(0)}% · C${a?.price}
+                  {(p.weight * 100).toFixed(0)}%
                 </div>
               </motion.button>
             );
@@ -253,8 +238,6 @@ export default function Squad() {
             position={market}
             assets={assets}
             current={lineup.picks.map((p) => p.assetId)}
-            outPrice={selAsset?.price ?? 0}
-            cost={cost}
             onPick={(a) => (haptic.tap(), setCandidate(a))}
           />
         )}
@@ -267,7 +250,7 @@ export default function Squad() {
             footer={
               <div className="row mt16">
                 <button className="btn ghost" onClick={() => setCandidate(null)}>{t.common.back}</button>
-                <button className="btn primary block" onClick={() => hire(candidate)}>{t.squad.hire(candidate.price)}</button>
+                <button className="btn primary block" onClick={() => hire(candidate)}>{t.squad.hire}</button>
               </div>
             }
           />
@@ -337,54 +320,45 @@ function MarketList({
   position,
   assets,
   current,
-  outPrice,
-  cost,
   onPick,
 }: {
   position: Position;
   assets: Asset[];
   current: string[];
-  outPrice: number;
-  cost: number;
   onPick: (a: Asset) => void;
 }) {
   const { t } = useI18n();
-  const [sort, setSort] = useState<'price' | 'change' | 'risk'>('price');
-  const div = DIVISIONS.D;
+  const [sort, setSort] = useState<'liquid' | 'change' | 'risk'>('liquid');
   const list = assets
     .filter((a) => a.position === position && !current.includes(a.id))
-    .sort((a, b) => (sort === 'price' ? a.price - b.price : sort === 'change' ? b.change24h - a.change24h : a.volatility - b.volatility));
+    .sort((a, b) => (sort === 'liquid' ? b.mcap - a.mcap : sort === 'change' ? b.change24h - a.change24h : a.volatility - b.volatility));
   return (
     <div>
       <div className="eyebrow">{t.squad.marketEyebrow(t.positions[position])}</div>
       <h2 className="mt8">{t.positionHints[position]}</h2>
       <div className="tabs mt12">
-        <button className={sort === 'price' ? 'on' : ''} onClick={() => setSort('price')}>{t.squad.sortCheap}</button>
+        <button className={sort === 'liquid' ? 'on' : ''} onClick={() => setSort('liquid')}>{t.squad.sortLiquid}</button>
         <button className={sort === 'change' ? 'on' : ''} onClick={() => setSort('change')}>{t.squad.sortHot}</button>
         <button className={sort === 'risk' ? 'on' : ''} onClick={() => setSort('risk')}>{t.squad.sortSafe}</button>
       </div>
       <motion.div className="market-list mt12" initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.02 } } }}>
         {list.map((a) => {
-          const overCap = div.maxPrice !== null && a.price > div.maxPrice;
-          const overBudget = cost - outPrice + a.price > div.budget;
-          const blocked = overCap || overBudget;
           return (
             <motion.button
               key={a.id}
-              className={`market-item ${blocked ? 'blocked' : ''}`}
+              className="market-item"
               variants={{ hidden: { opacity: 0, x: 20 }, show: { opacity: 1, x: 0 } }}
-              onClick={() => !blocked && onPick(a)}
-              disabled={blocked}
+              onClick={() => onPick(a)}
             >
               <img src={a.image} alt="" />
               <div>
                 <b style={{ color: 'var(--ice)' }}>{a.symbol}</b> <span className="muted small">{a.name}</span>
                 <div className="small muted">
-                  {t.risk[a.risk]} · <span className={a.change24h >= 0 ? 'up' : 'down'}>{fmtPct(a.change24h)}</span> · {fmtCompact(a.mcap)}
+                  {t.risk[a.risk]} · <span className={a.change24h >= 0 ? 'up' : 'down'}>{fmtPct(a.change24h)}</span>
                 </div>
               </div>
-              <span className="small down">{overCap ? t.squad.overCap(div.maxPrice ?? 0) : overBudget ? t.squad.noBudget : ''}</span>
-              <span className="price">C$ {a.price}</span>
+              <span />
+              <span className="price">{fmtCompact(a.mcap)}</span>
             </motion.button>
           );
         })}

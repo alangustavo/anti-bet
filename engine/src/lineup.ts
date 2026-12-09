@@ -1,4 +1,4 @@
-import { DIVISIONS, FORMATION, SQUAD_SIZE, WEIGHT_MAX, WEIGHT_MIN, type DivisionId, type Position } from './rules.ts';
+import { FORMATION, SQUAD_SIZE, WEIGHT_MAX, WEIGHT_MIN, type Position } from './rules.ts';
 
 export type Side = 'long' | 'short';
 
@@ -18,9 +18,6 @@ export interface Lineup {
   captain: string;
 }
 
-/** Passe em C$ por assetId, para validar orçamento e teto da divisão. */
-export type PriceTable = Record<string, number>;
-
 const EPS = 1e-6;
 
 export const sideOf = (p: Pick): Side => p.side ?? 'long';
@@ -28,7 +25,7 @@ export const sideOf = (p: Pick): Side => p.side ?? 'long';
 /** Retorno do ativo na direção escolhida: short inverte o sinal. */
 export const signedReturn = (p: Pick, r: number) => (sideOf(p) === 'short' ? -r : r);
 
-export type LineupErrorCode = 'size' | 'formation' | 'duplicate' | 'captain' | 'weight' | 'sum' | 'unpriced' | 'cap' | 'budget';
+export type LineupErrorCode = 'size' | 'formation' | 'duplicate' | 'captain' | 'weight' | 'sum' | 'universe';
 
 export interface LineupError {
   code: LineupErrorCode;
@@ -41,7 +38,7 @@ export interface LineupError {
 }
 
 /** Retorna a lista de erros (vazia = escalação válida). */
-export function validateLineup(lineup: Lineup, division?: DivisionId, prices?: PriceTable): LineupError[] {
+export function validateLineup(lineup: Lineup, universe?: ReadonlySet<string>): LineupError[] {
   const errors: LineupError[] = [];
   const { picks } = lineup;
 
@@ -75,28 +72,9 @@ export function validateLineup(lineup: Lineup, division?: DivisionId, prices?: P
     errors.push({ code: 'sum', value: total, message: `Os pesos somam ${(total * 100).toFixed(2)}%, precisam somar 100%.` });
   }
 
-  if (division && prices) {
-    const div = DIVISIONS[division];
-    let cost = 0;
+  if (universe) {
     for (const p of picks) {
-      const price = prices[p.assetId];
-      if (price === undefined) {
-        errors.push({ code: 'unpriced', subject: p.assetId, message: `${p.assetId}: sem passe precificado.` });
-        continue;
-      }
-      cost += price;
-      if (div.maxPrice !== null && price > div.maxPrice) {
-        errors.push({
-          code: 'cap',
-          subject: p.assetId,
-          value: price,
-          limit: div.maxPrice,
-          message: `${p.assetId}: passe C$ ${price} acima do teto C$ ${div.maxPrice} da ${div.name}.`,
-        });
-      }
-    }
-    if (cost > div.budget + EPS) {
-      errors.push({ code: 'budget', value: cost, limit: div.budget, message: `Custo C$ ${cost.toFixed(1)} acima do orçamento C$ ${div.budget}.` });
+      if (!universe.has(p.assetId)) errors.push({ code: 'universe', subject: p.assetId, message: `${p.assetId}: fora do universo da divisão.` });
     }
   }
   return errors;

@@ -1,4 +1,7 @@
-import { PRICE_MAX, PRICE_MIN } from './rules.ts';
+/**
+ * Scout educativo: perfil de risco, giro Volume/Liquidez e dicas. Não há preço de passe:
+ * a escalação é restrita só pela formação por volatilidade.
+ */
 
 /**
  * Entrada de mercado de um ativo, normalizada a partir da CoinGecko
@@ -16,46 +19,6 @@ export interface MarketInput {
   liquidity: number;
   /** Volatilidade diária: desvio-padrão dos retornos diários (fração). */
   volatility: number;
-}
-
-export interface PriceBreakdown {
-  id: string;
-  price: number;
-  base: number;
-  phase: number;
-  vol: number;
-}
-
-const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x));
-
-/**
- * Passe (C$) = Base de Mercado + Fase Atual + Volatilidade, entre C$ 5 e C$ 50.
- * - Base (0–30): log(tamanho) dentro do universo, com curva convexa: só os gigantes ficam caros,
- *   o que deixa barganhas suficientes para o orçamento da Série D (C$ 100 / teto C$ 12).
- * - Fase (0–4,5): momentum 24h (percentil no universo) e giro Volume/Liquidez. Em alta e negociado = caro.
- * - Volatilidade (0–4): ativos explosivos pedem prêmio de risco.
- * Cada parcela é relativa ao universo da rodada, então o mercado sempre tem barganhas.
- */
-export function priceUniverse(assets: MarketInput[]): PriceBreakdown[] {
-  if (assets.length === 0) return [];
-  const logs = assets.map((a) => Math.log10(Math.max(a.size, 1)));
-  const lo = Math.min(...logs);
-  const hi = Math.max(...logs);
-  // Momentum em percentil dentro do universo: num dia em que o mercado todo sobe, os passes não
-  // inflacionam juntos (senão o XI mais barato pode estourar o orçamento da divisão).
-  const order = assets.map((a, i) => [a.change24h, i] as const).sort((x, y) => x[0] - y[0]);
-  const pctl = new Array<number>(assets.length);
-  order.forEach(([, i], rank) => (pctl[i] = assets.length > 1 ? rank / (assets.length - 1) : 0.5));
-  return assets.map((a, i) => {
-    const sizeScore = hi > lo ? (logs[i]! - lo) / (hi - lo) : 0.5;
-    const base = 30 * sizeScore ** 2.5;
-    const momentum = pctl[i]!; // 0..1
-    const turnover = clamp(volumeLiquidity(a) / 2, 0, 1); // giro de 2x ou mais = teto
-    const phase = 3 * momentum + 1.5 * turnover;
-    const vol = 4 * clamp(a.volatility / 0.1, 0, 1); // 10% de desvio diário = teto
-    const price = clamp(Math.round((PRICE_MIN + base + phase + vol) * 2) / 2, PRICE_MIN, PRICE_MAX);
-    return { id: a.id, price, base, phase, vol };
-  });
 }
 
 export function volumeLiquidity(a: Pick<MarketInput, 'volume24h' | 'liquidity'>): number {
@@ -84,7 +47,6 @@ export type ScoutTip = 'chasing_top' | 'falling_knife' | 'defensive' | 'explosiv
 
 export interface ScoutCard {
   id: string;
-  price: number;
   risk: RiskProfile;
   volumeLiquidity: number;
   /** Código do nível de giro (para traduzir). */
@@ -96,7 +58,7 @@ export interface ScoutCard {
 }
 
 /** Ficha de Scout Educativa (a sparkline vem dos dados OHLC no front). */
-export function scoutCard(a: MarketInput, price: number): ScoutCard {
+export function scoutCard(a: MarketInput): ScoutCard {
   const vl = volumeLiquidity(a);
   const risk = riskProfile(a.volatility);
   let volumeLiquidityText: string;
@@ -123,5 +85,5 @@ export function scoutCard(a: MarketInput, price: number): ScoutCard {
   else if (risk === 'Artilheiro Explosivo') tip = 'Alta volatilidade funciona nos dois sentidos: pode fazer 3 gols ou um gol contra.';
   else tip = 'Diversificar entre perfis de risco reduz a chance de um único ativo afundar o time.';
 
-  return { id: a.id, price, risk, volumeLiquidity: vl, vlLevel, volumeLiquidityText, tipKey, tip };
+  return { id: a.id, risk, volumeLiquidity: vl, vlLevel, volumeLiquidityText, tipKey, tip };
 }

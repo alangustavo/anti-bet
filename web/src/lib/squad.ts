@@ -1,4 +1,4 @@
-import { botLineup, DIVISIONS, sideOf, WEIGHT_MAX, WEIGHT_MIN, type DivisionId, type Lineup, type PoolAsset } from '@engine';
+import { botLineup, sideOf, WEIGHT_MAX, WEIGHT_MIN, type Lineup, type PoolAsset } from '@engine';
 import type { Asset } from './market';
 
 export const USER_CLUB = 'anti-bet-fc';
@@ -21,20 +21,12 @@ export const CLUB_COLORS: Record<string, string> = Object.fromEntries(
 export const BOT_IDS = CLUB_IDS.filter((id) => id !== USER_CLUB);
 
 export function toPool(assets: Asset[]): PoolAsset[] {
-  return assets.map((a) => ({ id: a.id, position: a.position, price: a.price }));
+  return assets.map((a) => ({ id: a.id, position: a.position }));
 }
 
 /** Escalação automática para o usuário (mesmo algoritmo dos bots, semente nova a cada clique). */
-export function autoLineup(assets: Asset[], division: DivisionId = 'D', seed = String(Date.now())): Lineup {
-  return botLineup(USER_CLUB, toPool(assets), division, seed);
-}
-
-export function lineupCost(lineup: Lineup, assets: Map<string, Asset>): number {
-  return lineup.picks.reduce((s, p) => s + (assets.get(p.assetId)?.price ?? 0), 0);
-}
-
-export function budgetOf(division: DivisionId): number {
-  return DIVISIONS[division].budget;
+export function autoLineup(assets: Asset[], seed = String(Date.now())): Lineup {
+  return botLineup(USER_CLUB, toPool(assets), seed);
 }
 
 /**

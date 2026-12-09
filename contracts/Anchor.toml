@@ -1,0 +1,20 @@
+[toolchain]
+
+[features]
+resolution = true
+skip-lint = false
+
+[programs.devnet]
+antibet_vault = "GqVTMD9xzsPGZvbaNckexdjq2XLgp1Xz5YxZ2xoWxQpH"
+
+[programs.localnet]
+antibet_vault = "11111111111111111111111111111111"
+
+[provider]
+cluster = "devnet"
+wallet = "~/.config/solana/antibet-devnet.json"
+
+[scripts]
+test = "cargo test"
+
+[hooks]

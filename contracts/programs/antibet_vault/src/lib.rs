@@ -1,0 +1,59 @@
+pub mod constants;
+pub mod error;
+pub mod instructions;
+pub mod state;
+
+use anchor_lang::prelude::*;
+
+pub use constants::*;
+pub use instructions::*;
+pub use state::*;
+
+declare_id!("GqVTMD9xzsPGZvbaNckexdjq2XLgp1Xz5YxZ2xoWxQpH");
+
+#[program]
+pub mod antibet_vault {
+    use super::*;
+
+    /// Cria a Config e o WorldCupVault (uma vez).
+    pub fn initialize(ctx: Context<Initialize>, treasury: Pubkey) -> Result<()> {
+        instructions::admin::handle_initialize(ctx, treasury)
+    }
+
+    /// Cria o cofre de uma liga. Quem cria vira a authority dela.
+    pub fn create_league(
+        ctx: Context<CreateLeague>,
+        league_id: u64,
+        division: u8,
+        principal_per_player: u64,
+        max_players: u8,
+        end_ts: i64,
+    ) -> Result<()> {
+        instructions::league::handle_create_league(ctx, league_id, division, principal_per_player, max_players, end_ts)
+    }
+
+    /// Deposita o principal fixo da liga em nome de `owner` (o pagador pode ser outra carteira).
+    pub fn deposit(ctx: Context<Deposit>, owner: Pubkey) -> Result<()> {
+        instructions::league::handle_deposit(ctx, owner)
+    }
+
+    /// Fonte de rendimento: na devnet simula o yield do JitoSOL entrando no cofre.
+    pub fn accrue_yield(ctx: Context<AccrueYield>, amount: u64) -> Result<()> {
+        instructions::league::handle_accrue_yield(ctx, amount)
+    }
+
+    /// Encerra a liga e executa o split 40/22/13/20/5 do yield.
+    pub fn settle(ctx: Context<Settle>) -> Result<()> {
+        instructions::league::handle_settle(ctx)
+    }
+
+    /// Devolve 100% do principal (+ prêmio, se houver) ao dono e fecha a conta do jogador.
+    pub fn withdraw(ctx: Context<Withdraw>) -> Result<()> {
+        instructions::league::handle_withdraw(ctx)
+    }
+
+    /// Distribui o superpote da Copa do Mundo: 50/30/20.
+    pub fn distribute_world_cup(ctx: Context<DistributeWorldCup>) -> Result<()> {
+        instructions::world_cup::handle_distribute_world_cup(ctx)
+    }
+}

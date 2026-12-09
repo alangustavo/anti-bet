@@ -2,66 +2,18 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import type { Transaction, Keypair } from '@solana/web3.js';
-import { botLineup, dailyReturns, DIVISIONS, LEAGUE, simulateSeason, zoneOf, type Lineup, type SeasonRound } from '@engine';
+import { zoneOf, type SeasonRound } from '@engine';
 import { useGame } from '../lib/store';
-import { dailyCloses, pool, type Asset } from '../lib/market';
-import { BOT_IDS, CLUB_COLORS, fmtPct, toPool, USER_CLUB } from '../lib/squad';
-import { useI18n, type Dict } from '../lib/i18n';
+import { buildSeason, NotEnoughDays, type SeasonData } from '../lib/season';
+import { CLUB_COLORS, fmtPct, USER_CLUB } from '../lib/squad';
+import { useI18n } from '../lib/i18n';
 import { explorer, runSeasonSettlement, sol, sponsorPayer, type Payer, type SettlementResult, type SettlementStep } from '../lib/solana';
 import { CountUp, Scoreboard } from '../components/ui';
 import { championship, crowd, goalBurst, haptic, ping, whistle } from '../lib/fx';
 
 type Phase = 'intro' | 'loading' | 'playing' | 'final';
 
-interface SeasonData {
-  rounds: SeasonRound[];
-  lineups: Record<string, Lineup>;
-  from: Date;
-  to: Date;
-  assets: number;
-}
-
 const SEASON_MS = 15_000;
-
-/** Ativos da liga: goleiros + os mais baratos de cada linha (para os bots caberem no orçamento) + o elenco do usuário. */
-function seasonPool(assets: Asset[], lineup: Lineup): Asset[] {
-  const cap = DIVISIONS.D.maxPrice ?? Infinity;
-  const pick = (pos: Asset['position'], n: number) =>
-    assets
-      .filter((a) => a.position === pos)
-      .sort((a, b) => (a.price <= cap ? 0 : 1) - (b.price <= cap ? 0 : 1) || a.price - b.price)
-      .slice(0, n);
-  const ids = new Set([...pick('GK', 3), ...pick('DEF', 12), ...pick('MID', 12), ...pick('FWD', 14)].map((a) => a.id));
-  lineup.picks.forEach((p) => ids.add(p.assetId));
-  return assets.filter((a) => ids.has(a.id));
-}
-
-async function buildSeason(t: Dict, assets: Asset[], lineup: Lineup, offset: number, onProgress: (done: number, total: number) => void): Promise<SeasonData> {
-  const league = seasonPool(assets, lineup);
-  let done = 0;
-  const series = await pool(league, 8, async (a) => {
-    const s = await dailyCloses(a.id, 90);
-    onProgress(++done, league.length);
-    return [a.id, s] as const;
-  });
-
-  // Alinha por dia (UTC) e fica só com os dias em que todos os ativos têm vela.
-  const day = (t: number) => Math.floor(t / 86_400_000);
-  const maps = series.map(([id, s]) => [id, new Map(s.map((c) => [day(c.t), c.close]))] as const);
-  const common = [...maps[0]![1].keys()].filter((d) => maps.every(([, m]) => m.has(d))).sort((x, y) => x - y);
-  const need = LEAGUE.rounds + 1;
-  if (common.length < need) throw new Error(t.demo.notEnoughDays(common.length, need));
-  const end = common.length - offset;
-  const window = common.slice(Math.max(0, end - need), end);
-  const closes = Object.fromEntries(maps.map(([id, m]) => [id, window.map((d) => m.get(d)!)]));
-  const returns = dailyReturns(closes);
-
-  const p = toPool(league);
-  const lineups: Record<string, Lineup> = { [USER_CLUB]: lineup };
-  for (const id of BOT_IDS) lineups[id] = botLineup(id, p, 'D', `temporada-${window[0]}`);
-  const rounds = simulateSeason([USER_CLUB, ...BOT_IDS], (c) => lineups[c]!, returns);
-  return { rounds, lineups, from: new Date(window[0]! * 86_400_000), to: new Date(window.at(-1)! * 86_400_000), assets: league.length };
-}
 
 function useWalletPayer(): Payer | null {
   const { publicKey, sendTransaction, wallet } = useWallet();
@@ -102,9 +54,9 @@ export default function Demo() {
     setPhase('loading');
     setProgress([0, 0]);
     try {
-      const s = await buildSeason(t, assets, lineup, off, (d, n) => setProgress([d, n]));
+      const s = await buildSeason(assets, lineup, off, (d, n) => setProgress([d, n]));
       setSeason(s);
-      setLastSeason({ rounds: s.rounds, lineups: s.lineups });
+      setLastSeason(s);
       setRound(0);
       setPhase('playing');
       whistle();
@@ -123,7 +75,7 @@ export default function Demo() {
         }
       }, SEASON_MS / s.rounds.length);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
+      setErr(e instanceof NotEnoughDays ? t.demo.notEnoughDays(e.have, e.need) : e instanceof Error ? e.message : String(e));
       setPhase('intro');
     }
   };

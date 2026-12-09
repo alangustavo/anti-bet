@@ -188,3 +188,49 @@ test('validação devolve códigos traduzíveis', () => {
   const codes = validateLineup(bad).map((e) => e.code);
   assert.ok(codes.includes('weight') && codes.includes('sum'));
 });
+
+test('dossiê: curva de capital, drawdown e acertos por tipo e direção', async () => {
+  const { coachDossier, maxDrawdown } = await import('../src/index.ts');
+  assert.ok(Math.abs(maxDrawdown([1, 1.1, 0.99, 1.2, 1.08]) - (0.99 / 1.1 - 1)) < 1e-12);
+  const l = team('a');
+  l.picks.find((p) => p.assetId === 'f1')!.side = 'short';
+  const days = [
+    { ...flat(IDS, 0.01), f1: -0.05 }, // short acerta
+    { ...flat(IDS, -0.02), f1: 0.05 }, // tudo erra
+  ];
+  const group = (id: string) => (id.startsWith('f') ? 'meme' : 'l1');
+  const d = coachDossier(l, days, group);
+  assert.equal(d.days, 2);
+  const day1 = 0.9 * 0.01 + 0.1 * 0.05;
+  const day2 = 0.9 * -0.02 + 0.1 * -0.05;
+  assert.ok(Math.abs(d.totalReturn - ((1 + day1) * (1 + day2) - 1)) < 1e-12);
+  assert.ok(d.maxDrawdown < 0);
+  assert.equal(d.positiveDays, 1);
+  assert.equal(d.bySide.short.hits, 1);
+  assert.equal(d.bySide.short.total, 2);
+  assert.equal(d.bySide.long.hits, 10);
+  const meme = d.byGroup.find((g) => g.key === 'meme')!;
+  assert.equal(meme.total, 8);
+  assert.equal(meme.hits, 4);
+});
+
+test('Copa do Dia: chave 1x8/4x5/2x7/3x6, sempre há campeão e o prêmio fecha', async () => {
+  const { dayCup, dayCupPrizes, playCupTie } = await import('../src/index.ts');
+  const seeds = Array.from({ length: 8 }, (_, i) => team(`c${i}`, 'f1', `c${i}-`));
+  const ids = seeds.flatMap((l) => l.picks.map((p) => p.assetId));
+  // Quem tem índice maior rende mais em todas as janelas.
+  const w = Object.fromEntries(ids.map((id) => [id, Number(id.split('-')[0]!.slice(1)) * 0.004]));
+  const r = dayCup(seeds, [w, w, w]);
+  assert.deepEqual(r.stages.qf.map((t) => [t.a, t.b]), [['c0', 'c7'], ['c3', 'c4'], ['c1', 'c6'], ['c2', 'c5']]);
+  assert.equal(r.champion, 'c7');
+  assert.equal(r.runnerUp, 'c6');
+  assert.deepEqual(r.semifinalists.sort(), ['c4', 'c5']);
+  const prizes = dayCupPrizes(1001, r);
+  assert.equal(Object.values(prizes).reduce((s, v) => s + v, 0), 1001);
+  assert.equal(prizes.c6, 250);
+  // Empate no placar vai para os pênaltis (maior retorno).
+  const z = Object.fromEntries(ids.map((id) => [id, 0]));
+  const tie = playCupTie('qf', seeds[0]!, seeds[1]!, { ...z, 'c1-gk': 0.0001 });
+  assert.equal(tie.penalties, true);
+  assert.equal(tie.winner, 'c1');
+});

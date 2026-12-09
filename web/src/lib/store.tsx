@@ -1,15 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { validateLineup, type Lineup, type SeasonRound } from '@engine';
+import { validateLineup, type Lineup } from '@engine';
+import type { SeasonData } from './season';
 import { loadUniverse, type Asset } from './market';
 import { autoLineup, loadLineup, saveLineup } from './squad';
 
 export type Tab = 'home' | 'squad' | 'demo' | 'friendly' | 'sponsor';
 
 /** Última temporada do Modo Demo: vira o histórico dos técnicos na tela de patrocínio. */
-export interface SeasonRecord {
-  rounds: SeasonRound[];
-  lineups: Record<string, Lineup>;
-}
+export type SeasonRecord = SeasonData;
 
 interface Game {
   assets: Asset[];

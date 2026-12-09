@@ -6,8 +6,16 @@ export const USER_CLUB = 'anti-bet-fc';
 /** Ids dos clubes; os nomes vêm do i18n (useI18n().club). */
 export const CLUB_IDS = [USER_CLUB, ...Array.from({ length: 19 }, (_, i) => `b${i + 1}`)];
 
+/**
+ * Técnicos de outras ligas da Série D (vitrine do patrocínio e convidados da Copa do Dia).
+ * A nossa liga é a Liga 1; estes jogam as ligas 2 a 5, três por liga.
+ */
+export const OTHER_CLUBS: { id: string; league: number }[] = Array.from({ length: 12 }, (_, i) => ({ id: `x${i + 1}`, league: 2 + Math.floor(i / 3) }));
+export const ALL_COACHES = [...CLUB_IDS, ...OTHER_CLUBS.map((c) => c.id)];
+export const leagueOf = (id: string) => OTHER_CLUBS.find((c) => c.id === id)?.league ?? 1;
+
 export const CLUB_COLORS: Record<string, string> = Object.fromEntries(
-  CLUB_IDS.map((id, i) => [id, `hsl(${(i * 137.5) % 360} 70% 60%)`]),
+  ALL_COACHES.map((id, i) => [id, `hsl(${(i * 137.5) % 360} 70% 60%)`]),
 );
 
 export const BOT_IDS = CLUB_IDS.filter((id) => id !== USER_CLUB);

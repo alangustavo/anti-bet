@@ -40,6 +40,24 @@ export const FRIENDLY = {
   ownGoalDrop: -0.012,
 } as const;
 
+/**
+ * Copa do Dia: o patrocinador (perfil day trade) convida 8 técnicos de qualquer liga para um
+ * mata-mata num único dia UTC. Quartas 00h–08h, semis 08h–16h, final 16h–24h, mando neutro.
+ * Grátis para os jogadores; o prêmio é posto pelo patrocinador.
+ */
+export const DAY_CUP = {
+  size: 8,
+  windowHours: 8,
+  /** Janela de 8h: +0,5% de retorno ponderado = 1 gol. */
+  goalStep: 0.005,
+  drawMargin: 0.0008,
+  counterStep: 0.0025,
+  prizeBps: { first: 6000, second: 2500, semi: 750 },
+} as const;
+
+/** Contrato de patrocínio: vale a temporada e a maior parte do valor vira prêmio. */
+export const SPONSORSHIP = { seasonRounds: 38, toPrizesBps: 8000 } as const;
+
 export const CAPTAIN_MULT = { home: 2.5, away: 2.0, neutral: 2.0 } as const;
 /** Fora de casa: GK e DEF têm perdas reduzidas a 50%. */
 export const AWAY_SHIELD = 0.5;

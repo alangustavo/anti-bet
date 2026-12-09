@@ -5,3 +5,5 @@ export * from './league.ts';
 export * from './friendly.ts';
 export * from './pricing.ts';
 export * from './bots.ts';
+export * from './dossier.ts';
+export * from './daycup.ts';

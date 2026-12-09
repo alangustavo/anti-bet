@@ -1,84 +1,97 @@
 # Anti-Bet ⚽
 
-**Zero-loss crypto fantasy football on Solana.** You don't bet: you lock savings, pick a squad of real crypto assets, and play a 38-round league scored by real CoinGecko market data. Winners split the yield. **Everyone, including last place, withdraws 100% of their principal.**
+**Zero-loss crypto fantasy football on Solana.** Instead of betting, you lock savings, pick a squad of real crypto assets and play a 38-round league scored by real CoinGecko market data. The winners split the yield. **Everyone, including last place, withdraws 100% of their principal.**
 
-**Live app:** https://antibet.jornadio.com (PWA, mobile-first, Solana devnet; PT/EN)
+**Live app:** https://antibet.jornadio.com. It is a mobile-first PWA on Solana devnet, in English and Portuguese.
+<!-- VIDEO: replace with the demo video link -->
 
-Built for the **Long Tail hackathon (CoinGecko API × Superteam on Solana)**.
+Built for the **Long Tail hackathon (CoinGecko API × Superteam on Solana)**, from scratch, in December 2026.
+
+<p align="center">
+  <img src="docs/screenshots/home.jpg" width="23%" alt="Home: zero-loss pitch, live CoinGecko ticker, on-chain World Cup vault" />
+  <img src="docs/screenshots/squad.jpg" width="23%" alt="Squad: 1-3-3-4 line-up of crypto assets, long or short, captain" />
+  <img src="docs/screenshots/demo-onchain.jpg" width="23%" alt="Demo: season settled on Solana devnet, 100% principal returned, yield split" />
+  <img src="docs/screenshots/sponsor.jpg" width="23%" alt="Sponsors: investors unlock coaches' private performance data" />
+</p>
 
 ---
 
 ## Why
 
-Sports betting and casino apps turn people's paychecks into house edge. Anti-Bet keeps the part that's fun (picking a team, rivalries, a league table, a final whistle) and removes the part that hurts. Your stake is never at risk. You only compete for the *yield* it earns. Along the way you learn to read markets: which sectors move, what drawdown feels like, why diversification matters.
+Sports betting and casino apps turn people's paychecks into house edge. Anti-Bet keeps the fun part: picking a team, rivalries, a league table, a final whistle. It drops the part that hurts. **Your stake is never at risk. You only compete for the yield it earns.** Along the way you learn to read markets: which sectors move, what a drawdown feels like, why diversification matters.
 
 ## Try it in 2 minutes (judges)
 
-1. Open https://antibet.jornadio.com and tap **Demo**.
-2. Tap **Apito inicial** (kick-off). The app pulls 90 days of real daily candles from CoinGecko for 45 assets and plays a full 20-club, 38-round season (home and away) in about 15 seconds.
-3. At the end, tap **Executar na Solana**. Three real devnet transactions run:
-   - create a league vault and deposit, then accrue yield (~7% APY over 38 days);
+1. Open https://antibet.jornadio.com and tap **Demo**. You can switch to **EN** at the top.
+2. Tap **Kick-off**. The app pulls 90 days of real daily candles from CoinGecko for about 45 assets. It then plays a full 20-club, 38-round home-and-away season in about 15 seconds.
+3. At the end, tap **Run on Solana**. Three real devnet transactions run, each linked to Solana Explorer:
+   - create a league vault and deposit, then accrue yield (about 7% APY over 38 days);
    - `settle`, which splits the yield 40/22/13 to the top 3, 20% to the World Cup vault and 5% to the protocol;
    - `withdraw`, which gives everyone 100% of their principal back.
+4. Then try the other screens:
+   - **Squad**: build a 1-3-3-4 line-up, go long or short on each asset, pick a captain.
+   - **Friendly**: a 15-minute live match driven by real-time prices, or a 2-minute replay of the real market.
+   - **Sponsors**: investors sponsor good coaches to see their private data and run a one-day knockout cup.
 
-   Each step links to Solana Explorer.
-4. Also try:
-   - **Elenco** (Squad): build a 1-3-3-4 line-up, go long or short on each asset, pick a captain.
-   - **Amistoso** (Friendly): a 15-minute live match (or 2-minute turbo) driven by real-time prices.
-   - **Patrocínio** (Sponsorship): investors sponsor good coaches to see their private data, and run a one-day knockout cup.
-
-No wallet is needed. A server-side demo sponsor pays devnet fees. Connect a devnet wallet (Phantom, Solflare…) to sign yourself.
+No wallet is needed: a server-side demo sponsor pays the devnet fees. You can also connect a devnet wallet such as Phantom or Solflare and sign yourself.
 
 ## How it plays
 
 | Football | Anti-Bet |
 |---|---|
-| Players | Crypto assets: GK (gold / BTC), DEF, MID, FWD by market profile |
-| Formation | 1-3-3-4, 11 assets, each weighted 3–20% (sum 100%) |
-| Tactics | **Long or short** per asset; captain counts ×2 (×2.5 at home) |
-| Match | Each daily round, both clubs' weighted returns are compared: every +1.0% of advantage = 1 goal; within ±0.15 pp = draw |
+| Players | Crypto assets: GK (gold / BTC), DEF, MID and FWD by market profile |
+| Formation | 1-3-3-4: 11 assets, each weighted 3–20%, summing to 100% |
+| Tactics | **Long or short** on each asset; the captain counts ×2 (×2.5 at home) |
+| Match | Each daily round compares the two clubs' weighted returns. Every +1.0% of advantage is 1 goal; within ±0.15 pp it's a draw |
 | Counter-attack | When both teams fall, every 0.5% of loss avoided scores a goal |
-| Away shield | Away from home, GK and DEF losses count 50% |
-| Table | 3/1/0 points, tiebreak by wins, then cumulative return |
-| Season | 20 clubs, 38 rounds. Top 3 promoted and share the yield, bottom 4 relegated |
+| Away shield | Away from home, GK and DEF losses count at 50% |
+| Table | 3/1/0 points; tiebreak by wins, then by cumulative return |
+| Season | 20 clubs, 38 rounds. The top 3 are promoted and share the yield; the bottom 4 are relegated |
 
-**Divisions are savings tiers.** To play Série C, B or A you need a minimum amount locked in the vault, *and* a top-3 finish in the division below. Moving up a league means saving more. That's the habit we want to build.
+**Divisions are savings tiers.** To play in Série C, B or A you need a minimum amount locked in the vault *and* a top-3 finish in the division below. Moving up a league means saving more, and that is the habit we want to build.
 
-**Calendar (design):** bimonthly seasons that lock on the 1st of Jan/Mar/May/Jul/Sep/Nov. At year end, a **World Cup** with a group stage and knockout for the top 32 of the general ranking, paid from the `WorldCupVault`.
+**Calendar (design):** seasons are bimonthly and lock on the 1st of Jan, Mar, May, Jul, Sep and Nov. At year end, a **World Cup** (group stage, then knockout) for the top 32 of the general ranking is paid from the `WorldCupVault`.
 
-**Sponsorship:** an investor pays a season contract to unlock a coach's private data: daily line-ups, which sectors they hit, drawdown, volatility, CSV export. The fee splits 30% to the coach (paid per delivered round), 40% to the league prize, 10% to the World Cup and 20% to the platform. Day-trader sponsors can also invite 8 coaches from any league to a **Day Cup**: a one-day knockout in 8-hour windows, with the prize put up by the sponsor.
+**Sponsorship:** an investor pays a season contract to unlock a coach's private data: daily line-ups, which sectors they hit, drawdown, volatility, and a CSV export. The fee is split 30% to the coach (paid per delivered round), 40% to the league prize, 10% to the World Cup and 20% to the platform. Day-trader sponsors can also invite 8 coaches from any league to a **Day Cup**. It is a one-day knockout in 8-hour windows, and the sponsor puts up the prize.
 
-## CoinGecko API usage
+## How CoinGecko API is used
 
-All calls go through a server-side proxy (`proxy/cg.php`) that holds the key and caches responses.
+The CoinGecko API is the game engine. Every goal, table and prize comes from real CoinGecko market data. All calls go through a server-side proxy ([`proxy/cg.php`](proxy/cg.php)) that holds the API key, allows only a fixed list of endpoints, validates parameters and caches responses.
 
 | Endpoint | Used for |
 |---|---|
-| `/coins/markets` | Asset universe (top 100 + defensive assets), scouting cards, sparklines |
-| `/coins/markets?category=…` | Sector map (AI, DePIN, RWA, meme, L1, L2, DeFi, gaming…) for the sponsor dossier |
-| `/coins/{id}/ohlc` | 90 days of daily closes, which drive the league rounds |
-| `/coins/{id}/market_chart` | 5-minute series for live / turbo friendlies and the Day Cup |
-| `/simple/price` | Live ticker and in-match price updates |
+| `/coins/markets` | The playable asset universe (top 100 + defensive assets), scouting cards (liquidity, risk profile), sparklines |
+| `/coins/markets?category=…` | The sector map (AI, DePIN, RWA, meme, L1, L2, DeFi, gaming, gold…) behind the sponsor dossier's "which crypto types this coach gets right" |
+| `/coins/{id}/ohlc` | 90 days of daily closes per asset. These drive every league round (38 rounds = 38 real days) |
+| `/coins/{id}/market_chart` | 5-minute series for the Friendly replay and the Day Cup's three 8-hour windows |
+| `/simple/price` | The live ticker and price updates every 15 seconds in live Friendly matches |
 
-## On-chain (Solana devnet)
+Each screen that shows market data carries a "Data provided by CoinGecko" link next to the data, following CoinGecko's attribution guide.
 
-Anchor program `antibet_vault` ([contracts/](contracts/)):
+## How Solana is used
+
+Solana holds the money and enforces the zero-loss promise. The Anchor program `antibet_vault` ([contracts/](contracts/)) keeps each player's principal in a league vault PDA. The program, not the app, guarantees that principal always comes back.
 
 | Instruction | What it does |
 |---|---|
-| `initialize` | Protocol config + `WorldCupVault` PDA |
-| `create_league` | League vault: division, principal per player, max 20 players, end time |
-| `deposit` | Player locks the principal |
-| `accrue_yield` | Yield enters the vault (simulated on devnet; lending / LST on mainnet) |
-| `settle` | Splits **only the yield**: 40% / 22% / 13% to the top 3, 20% to `WorldCupVault`, 5% to treasury |
-| `withdraw` | Returns 100% principal + any prize. If a league is never settled, anyone can withdraw their principal alone 7 days after the end |
+| `initialize` | Protocol config + the `WorldCupVault` PDA |
+| `create_league` | A league vault: division, principal per player, up to 20 players, end time |
+| `deposit` | A player locks the principal |
+| `accrue_yield` | Yield enters the vault (simulated on devnet; lending or liquid staking on mainnet) |
+| `settle` | Splits **only the yield**: 40% / 22% / 13% to the top 3, 20% to `WorldCupVault`, 5% to the treasury |
+| `withdraw` | Returns 100% of the principal plus any prize. If a league is never settled, every player can withdraw their own principal 7 days after it ends |
 | `distribute_world_cup` | Pays the World Cup pot 50 / 30 / 20 |
 
-| Account | Address |
+| Account (devnet) | Address |
 |---|---|
-| Program | `GqVTMD9xzsPGZvbaNckexdjq2XLgp1Xz5YxZ2xoWxQpH` |
+| Program | [`GqVTMD9xzsPGZvbaNckexdjq2XLgp1Xz5YxZ2xoWxQpH`](https://explorer.solana.com/address/GqVTMD9xzsPGZvbaNckexdjq2XLgp1Xz5YxZ2xoWxQpH?cluster=devnet) |
 | Config | `6gP2J12cCLGkm8N3PbXnrqHhpTYMqBSWmaz36gvAgCc7` |
-| WorldCupVault | `CmcQevjXbvx6hbxxXq7n9XU14QK1SCJpj93ojnX4eFga` |
+| WorldCupVault | [`CmcQevjXbvx6hbxxXq7n9XU14QK1SCJpj93ojnX4eFga`](https://explorer.solana.com/address/CmcQevjXbvx6hbxxXq7n9XU14QK1SCJpj93ojnX4eFga?cluster=devnet) |
+
+In the app:
+- **Wallets:** the Solana Wallet Adapter (Wallet Standard) lets players sign with their own devnet wallet.
+- **Live data:** the Home screen reads the `WorldCupVault` balance live from the chain.
+- **Demo signer:** without a wallet, a server-side demo sponsor ([`proxy/demo.php`](proxy/demo.php)) signs instead. It signs only transactions that match a closed allow-list (this program's instructions with amount caps, plus bot→sponsor refunds), and it is rate-limited per IP. The key never reaches the browser.
 
 ## Architecture
 
@@ -89,55 +102,58 @@ Browser (React PWA)                      Hostinger (PHP)                      Ex
 │ leagues, matches, cups,  │                  │ cache        │             └───────────┘
 │ sponsorship, divisions   │   /api/demo.php  ├──────────────┤
 │ wallet adapter           │ ───────────────▶ │ demo.php     │  signs only allow-listed
-└──────────┬───────────────┘   (sign tx)      │ ed25519.php  │  anti_bet instructions
+└──────────┬───────────────┘   (sign tx)      │ ed25519.php  │  antibet_vault instructions
            │ sendRawTransaction               └──────────────┘
            ▼
      Solana devnet: antibet_vault program
 ```
 
 - **No backend database.** All game logic runs client-side in [`engine/`](engine/), a dependency-free TypeScript package with tests. Line-ups and sponsorship contracts live in `localStorage`.
-- **Secrets never reach the browser.** The CoinGecko key and the demo sponsor key live in a config file outside the web root. The demo signer only signs transactions that match a closed allow-list (the program's own instructions with amount caps, bot→sponsor refunds), and it is rate-limited per IP.
+- **Secrets never reach the browser.** The CoinGecko key and the demo sponsor key live in a config file outside the web root.
 
-## Run locally
+## Setup
 
-Requirements: Node 24+, PHP 8.1+ (for the demo signer), a CoinGecko API key.
+Requirements: Node 24+, a CoinGecko API key, and PHP 8.1+ (only for on-chain settlement in dev).
 
 ```bash
+git clone https://github.com/alangustavo/anti-bet && cd anti-bet
 npm install
-echo "COINGECKO_API_KEY=your-key" > .env      # repo root; used by the Vite dev proxy
-npm test                                        # engine tests
-cd web && npm run dev                           # http://localhost:5173
+cp .env.example .env                 # set COINGECKO_API_KEY (used by the Vite dev proxy, never bundled)
+cp web/.env.example web/.env.local   # optional: DEMO_SPONSOR_SEED for the local demo signer
+npm test                             # engine tests (node --test)
+cd web && npm run dev                # http://localhost:5173
 ```
 
-On-chain settlement in dev also needs the PHP signer, with a devnet keypair seed (64 hex chars) that has some devnet SOL:
+To run the demo settlement locally, start the PHP signer with a devnet keypair seed (64 hex chars) that holds some devnet SOL. Vite proxies `/api/demo.php` to it:
 
 ```bash
-DEMO_SPONSOR_SEED=<hex> php -S 127.0.0.1:8787 -t proxy   # Vite proxies /api/demo.php here
+DEMO_SPONSOR_SEED=<hex> php -S 127.0.0.1:8787 -t proxy
 ```
 
-The contract is built with Anchor (`cd contracts && anchor build && anchor deploy`). `contracts/scripts/init.mjs` initializes config and the World Cup vault.
+- **Contract:** build with `cd contracts && anchor build && anchor deploy`. Then `contracts/scripts/init.mjs` initializes the config and the World Cup vault.
+- **Production:** copy [`proxy/antibet-config.example.php`](proxy/antibet-config.example.php) to `antibet-config.php` *outside* the web root. [`deploy.sh`](deploy.sh) builds the app and uploads it with the PHP proxy.
 
 ## Repository layout
 
 ```
 engine/     game rules: lineup, match, league, friendly, daycup, sponsorship, divisions, calendar
-web/        React 19 + Vite PWA (screens, Solana client, i18n PT/EN)
+web/        React 19 + Vite PWA (screens, Solana client, i18n EN/PT)
 contracts/  Anchor program antibet_vault + devnet addresses
 proxy/      cg.php (CoinGecko proxy), demo.php + ed25519.php (demo signer)
-docs/       IDEIAS.md: product decisions and backlog
+docs/       IDEIAS.md (product decisions and backlog), screenshots
 deploy.sh   build + upload to Hostinger
 ```
 
 ## Status and roadmap
 
-This is a hackathon MVP on **devnet**: principal is in devnet SOL and yield is simulated.
+This is a hackathon MVP on **devnet**. The principal is in devnet SOL and the yield is simulated. Everything else is real: the market data, the matches and the on-chain vault logic.
 
 Next steps:
-- **USDC vaults** (SPL token) so savings are dollar-denominated, with real yield from lending or liquid staking.
-- Persistent leagues with real players, a general ranking and the bimonthly calendar on-chain.
-- Solana Mobile Wallet Adapter / Seeker, and Blinks for friendly invites.
+- **USDC vaults** (SPL token), so savings are in dollars, with real yield from lending or liquid staking.
+- Persistent leagues with real players, a general ranking, and the bimonthly calendar on-chain.
+- Solana Mobile Wallet Adapter for Seeker, and Blinks for friendly invites.
 - On-chain sponsorship contracts.
 
 ## License
 
-All rights reserved (hackathon submission).
+[MIT](LICENSE)

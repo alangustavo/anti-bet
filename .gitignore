@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+*.log
+target/
+.anchor/
+test-ledger/
+proxy/cache/
+proxy/config.php
+league/data/

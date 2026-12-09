@@ -1,0 +1,134 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  validateLineup, isMirror, commitLineup, verifyCommit, teamPerformance, playLeagueMatch, scoreline,
+  doubleRoundRobin, simulateSeason, friendlyScore, FriendlyMatch, priceUniverse, botLineup, LEAGUE,
+} from '../src/index.ts';
+import { team, flat, IDS, pool } from './fixtures.ts';
+
+test('escalação válida e inválida', () => {
+  assert.deepEqual(validateLineup(team('a')), []);
+  const bad = team('a');
+  bad.picks[0]!.weight = 0.25;
+  assert.ok(validateLineup(bad).length >= 2); // peso fora do limite + soma != 100%
+});
+
+test('capitão é bônus sobre a contribuição (2x neutro, 2,5x casa)', () => {
+  const r = { ...flat(IDS, 0), f1: 0.04 };
+  assert.ok(Math.abs(teamPerformance(team('a'), r, 'neutral').ret - 0.1 * 0.04 * 2) < 1e-12);
+  assert.ok(Math.abs(teamPerformance(team('a'), r, 'home').ret - 0.1 * 0.04 * 2.5) < 1e-12);
+});
+
+test('escudo de visitante corta perdas de GK/DEF pela metade', () => {
+  const r = { ...flat(IDS, 0), gk: -0.1, d1: -0.1 };
+  assert.ok(Math.abs(teamPerformance(team('a'), r, 'away').ret - -0.01) < 1e-12);
+  assert.ok(Math.abs(teamPerformance(team('a'), r, 'home').ret - -0.02) < 1e-12);
+});
+
+test('placar: exemplo da spec 3,4% x 1,1% = 3x1', () => {
+  assert.deepEqual(scoreline(0.034, 0.011, 0.01, 0.005, 0.0015), { a: 3, b: 1, counterAttack: false });
+});
+
+test('placar: margem de 0,15 p.p. é empate', () => {
+  const s = scoreline(0.0205, 0.0195, 0.01, 0.005, 0.0015);
+  assert.equal(s.a, s.b);
+});
+
+test('placar: vencedor sempre tem mais gols', () => {
+  assert.deepEqual(scoreline(0.025, 0.021, 0.01, 0.005, 0.0015), { a: 3, b: 2, counterAttack: false });
+});
+
+test('placar: ambos negativos vira contra-ataque', () => {
+  assert.deepEqual(scoreline(-0.01, -0.023, 0.01, 0.005, 0.0015), { a: 2, b: 0, counterAttack: true });
+});
+
+test('Empate Espelho', async () => {
+  const a = team('a');
+  const b = { ...team('b'), picks: [...team('b').picks].reverse() };
+  assert.ok(isMirror(a, b));
+  const res = playLeagueMatch(a, b, { ...flat(IDS, 0.01), f1: 0.2 });
+  assert.equal(res.outcome, 'draw');
+  assert.ok(res.mirror);
+  const c = await commitLineup(a, 'sal');
+  assert.ok(await verifyCommit(b, 'sal', c));
+  assert.ok(!(await verifyCommit(team('a', 'f2'), 'sal', c)));
+});
+
+test('Gol de Pressão para mandante com 4 atacantes no verde', () => {
+  const home = team('h');
+  const away = team('a', 'f1', 'x');
+  const r = { ...flat(IDS, 0.001), ...flat(IDS.map((i) => 'x' + i), 0.001) };
+  const res = playLeagueMatch(home, away, r);
+  assert.ok(res.home.pressureGoal);
+  assert.equal(res.homeGoals, res.awayGoals + 1);
+});
+
+test('turno e returno: 38 rodadas, todos se enfrentam 2x com mando trocado', () => {
+  const clubs = Array.from({ length: 20 }, (_, i) => `c${i}`);
+  const fx = doubleRoundRobin(clubs);
+  assert.equal(fx.length, 380);
+  assert.equal(Math.max(...fx.map((f) => f.round)), 38);
+  for (let r = 1; r <= 38; r++) {
+    const ids = fx.filter((f) => f.round === r).flatMap((f) => [f.home, f.away]);
+    assert.equal(new Set(ids).size, 20);
+  }
+  const pairs = new Set(fx.map((f) => `${f.home}>${f.away}`));
+  assert.equal(pairs.size, 380);
+  for (const c of clubs) {
+    const home = fx.filter((f) => f.home === c).length;
+    assert.equal(home, 19);
+  }
+});
+
+test('bots respeitam formação, teto e orçamento da Série D', () => {
+  const prices = Object.fromEntries(pool.map((a) => [a.id, a.price]));
+  for (let i = 0; i < 30; i++) {
+    const l = botLineup(`bot${i}`, pool, 'D', 'seed');
+    assert.deepEqual(validateLineup(l, 'D', prices), [], `bot${i}`);
+  }
+  assert.deepEqual(botLineup('x', pool, 'D', 's'), botLineup('x', pool, 'D', 's'));
+});
+
+test('temporada simulada completa', () => {
+  const clubs = Array.from({ length: 20 }, (_, i) => `c${i}`);
+  const lineups = Object.fromEntries(clubs.map((c) => [c, botLineup(c, pool, 'D', 'season')]));
+  let s = 1;
+  const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const days = Array.from({ length: 38 }, () => Object.fromEntries(pool.map((a) => [a.id, (rand() - 0.5) * 0.1])));
+  const season = simulateSeason(clubs, (c) => lineups[c]!, days);
+  const table = season[37]!.table;
+  assert.equal(table.length, 20);
+  assert.ok(table.every((r) => r.played === 38));
+  const pts = table.reduce((t, r) => t + r.points, 0);
+  const draws = table.reduce((t, r) => t + r.draws, 0) / 2;
+  assert.equal(pts, 380 * 3 - draws);
+  assert.equal(LEAGUE.rounds, 38);
+});
+
+test('amistoso: gol a cada +0,15%, contra-ataque e gol contra', () => {
+  assert.deepEqual(friendlyScore(0.0031, 0.0016).score, { A: 2, B: 1 });
+  assert.deepEqual(friendlyScore(-0.001, -0.005), { score: { A: 2, B: 0 }, counterAttack: true });
+  const a = team('a');
+  const b = team('b', 'f1', 'x');
+  const start = { ...flat(IDS, 100), ...flat(IDS.map((i) => 'x' + i), 100) };
+  const m = new FriendlyMatch(a, b, start, { turbo: true });
+  m.tick(15, { f1: 101 }); // capitão A +1% => arrancada + gols
+  const ev = m.tick(30, { xf2: 98 }); // atacante B -2% => gol contra
+  assert.ok(m.events.some((e) => e.kind === 'sprint' && e.side === 'A'));
+  assert.ok(ev.some((e) => e.kind === 'own_goal' && e.side === 'B'));
+  assert.ok(m.current.score.A > 0);
+  m.tick(120, {});
+  assert.ok(m.current.finished);
+  const pr = m.clipboard('A');
+  assert.equal(pr.mvp.assetId, 'f1');
+  assert.ok(pr.homeRet > pr.awayRet);
+});
+
+test('precificação fica entre C$ 5 e C$ 50 e respeita tamanho', () => {
+  const p = priceUniverse([
+    { id: 'big', size: 1e12, change24h: 0, volume24h: 1e10, liquidity: 1e12, volatility: 0.02 },
+    { id: 'small', size: 1e6, change24h: 0, volume24h: 1e5, liquidity: 1e6, volatility: 0.02 },
+  ]);
+  assert.ok(p[0]!.price > p[1]!.price);
+  assert.ok(p.every((x) => x.price >= 5 && x.price <= 50));
+});

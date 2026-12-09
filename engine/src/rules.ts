@@ -1,0 +1,71 @@
+// Todas as constantes de regra do jogo num só lugar (spec §4–§7 + padrões aprovados).
+// Retornos são frações: 0.034 = +3,4%.
+
+export type Position = 'GK' | 'DEF' | 'MID' | 'FWD';
+export type DivisionId = 'D' | 'C' | 'B' | 'A';
+
+export const FORMATION: Record<Position, number> = { GK: 1, DEF: 3, MID: 3, FWD: 4 };
+export const SQUAD_SIZE = 11;
+
+/** Limites de peso por ativo (padrão aprovado): soma = 100%. */
+export const WEIGHT_MIN = 0.03;
+export const WEIGHT_MAX = 0.2;
+
+export const POINTS = { win: 3, draw: 1, loss: 0 } as const;
+
+export const LEAGUE = {
+  clubs: 20,
+  rounds: 38,
+  /** +1,0% de retorno ponderado = 1 gol. */
+  goalStep: 0.01,
+  /** |diferença| <= 0,15 p.p. => empate. */
+  drawMargin: 0.0015,
+  /** Ambos negativos: cada 0,5% de queda evitada = 1 gol (padrão aprovado). */
+  counterStep: 0.005,
+  promoted: 3,
+  relegated: 4,
+} as const;
+
+export const FRIENDLY = {
+  durationSec: 15 * 60,
+  turboDurationSec: 2 * 60,
+  tickSec: 15,
+  goalStep: 0.0015,
+  counterStep: 0.002,
+  /** Golaço de Arrancada: atacante/capitão sobe +0,60% em até 3 min => +0,05% no time. */
+  sprintRise: 0.006,
+  sprintWindowSec: 180,
+  sprintBonus: 0.0005,
+  /** Gol Contra: atacante cai -1,20% no jogo => anula 1 gol. */
+  ownGoalDrop: -0.012,
+} as const;
+
+export const CAPTAIN_MULT = { home: 2.5, away: 2.0, neutral: 2.0 } as const;
+/** Fora de casa: GK e DEF têm perdas reduzidas a 50%. */
+export const AWAY_SHIELD = 0.5;
+
+/** Split do yield ao fim da liga, em basis points (soma 10_000). */
+export const YIELD_SPLIT_BPS = { first: 4000, second: 2200, third: 1300, worldCup: 2000, treasury: 500 } as const;
+export const WORLD_CUP_SPLIT_BPS = { first: 5000, second: 3000, third: 2000 } as const;
+
+export interface Division {
+  id: DivisionId;
+  name: string;
+  entryUsd: number;
+  budget: number;
+  /** Teto de passe por ativo em C$; null = sem teto. */
+  maxPrice: number | null;
+}
+
+export const DIVISIONS: Record<DivisionId, Division> = {
+  D: { id: 'D', name: 'Série D', entryUsd: 0.1, budget: 100, maxPrice: 12 },
+  C: { id: 'C', name: 'Série C', entryUsd: 0.5, budget: 160, maxPrice: 22 },
+  B: { id: 'B', name: 'Série B', entryUsd: 2, budget: 240, maxPrice: 35 },
+  A: { id: 'A', name: 'Série A', entryUsd: 5, budget: 350, maxPrice: null },
+};
+
+export const PRICE_MIN = 5;
+export const PRICE_MAX = 50;
+export const MAX_TRANSFERS_PER_ROUND = 3;
+/** Liquidez mínima para pools da cauda longa (filtro anti-fraude). */
+export const MIN_POOL_LIQUIDITY_USD = 100_000;

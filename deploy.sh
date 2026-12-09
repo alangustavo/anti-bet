@@ -23,6 +23,6 @@ tar czf - -C proxy cg.php demo.php ed25519.php | ssh "$HOST" "mkdir -p $BASE/pub
 ssh "$HOST" "chmod 755 $BASE/public_html $BASE/public_html/api $BASE/public_html/assets && find $BASE/public_html -type f -exec chmod 644 {} +"
 
 echo "==> Verificando"
-curl -s -o /dev/null -w "https://$DOMAIN/ -> HTTP %{http_code}\n" "https://$DOMAIN/"
-curl -s -o /dev/null -w "https://$DOMAIN/api/cg.php -> HTTP %{http_code}\n" "https://$DOMAIN/api/cg.php?ep=simple_price&ids=bitcoin"
-curl -s -o /dev/null -w "https://$DOMAIN/api/demo.php -> HTTP %{http_code}\n" "https://$DOMAIN/api/demo.php?op=info"
+curl -s -o /dev/null -w "https://$DOMAIN/ -> HTTP %{http_code}" "https://$DOMAIN/"; echo
+curl -s -o /dev/null -w "https://$DOMAIN/api/cg.php -> HTTP %{http_code}" "https://$DOMAIN/api/cg.php?ep=simple_price&ids=bitcoin"; echo
+curl -s -o /dev/null -w "https://$DOMAIN/api/demo.php -> HTTP %{http_code}" "https://$DOMAIN/api/demo.php?op=info"; echo

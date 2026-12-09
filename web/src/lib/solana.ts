@@ -1,0 +1,201 @@
+import { Buffer } from 'buffer';
+import {
+  Connection,
+  Keypair,
+  LAMPORTS_PER_SOL,
+  PublicKey,
+  SystemProgram,
+  Transaction,
+  TransactionInstruction,
+  type AccountMeta,
+} from '@solana/web3.js';
+import idl from '../idl/antibet_vault.json';
+import devnet from '../idl/devnet.json';
+
+export const RPC = 'https://api.devnet.solana.com';
+export const PROGRAM_ID = new PublicKey(devnet.programId);
+export const CONFIG = new PublicKey(devnet.config);
+export const WORLD_CUP = new PublicKey(devnet.worldCupVault);
+export const TREASURY = new PublicKey(devnet.treasury);
+
+export const explorer = (kind: 'tx' | 'address', id: string) => `https://explorer.solana.com/${kind}/${id}?cluster=devnet`;
+export const sol = (lamports: number) => lamports / LAMPORTS_PER_SOL;
+
+const disc = (name: string) => Buffer.from(idl.instructions.find((i) => i.name === name)!.discriminator);
+
+const u64 = (v: bigint) => {
+  const b = Buffer.alloc(8);
+  new DataView(b.buffer, b.byteOffset, 8).setBigUint64(0, v, true);
+  return b;
+};
+const i64 = (v: bigint) => {
+  const b = Buffer.alloc(8);
+  new DataView(b.buffer, b.byteOffset, 8).setBigInt64(0, v, true);
+  return b;
+};
+const u8 = (v: number) => Buffer.from([v]);
+
+const meta = (pubkey: PublicKey, isSigner = false, isWritable = false): AccountMeta => ({ pubkey, isSigner, isWritable });
+const ix = (name: string, keys: AccountMeta[], args: Buffer[] = []) =>
+  new TransactionInstruction({ programId: PROGRAM_ID, keys, data: Buffer.concat([disc(name), ...args]) });
+
+export const divisionPda = (leagueId: bigint) =>
+  PublicKey.findProgramAddressSync([Buffer.from('division'), u64(leagueId)], PROGRAM_ID)[0];
+export const playerPda = (division: PublicKey, owner: PublicKey) =>
+  PublicKey.findProgramAddressSync([Buffer.from('player'), division.toBuffer(), owner.toBuffer()], PROGRAM_ID)[0];
+
+export const ixCreateLeague = (authority: PublicKey, leagueId: bigint, division: number, principal: bigint, maxPlayers: number, endTs: bigint) =>
+  ix(
+    'create_league',
+    [meta(authority, true, true), meta(divisionPda(leagueId), false, true), meta(SystemProgram.programId)],
+    [u64(leagueId), u8(division), u64(principal), u8(maxPlayers), i64(endTs)],
+  );
+
+export const ixDeposit = (payer: PublicKey, division: PublicKey, owner: PublicKey) =>
+  ix(
+    'deposit',
+    [meta(payer, true, true), meta(division, false, true), meta(playerPda(division, owner), false, true), meta(SystemProgram.programId)],
+    [owner.toBuffer()],
+  );
+
+export const ixAccrueYield = (source: PublicKey, division: PublicKey, amount: bigint) =>
+  ix('accrue_yield', [meta(source, true, true), meta(division, false, true), meta(SystemProgram.programId)], [u64(amount)]);
+
+export const ixSettle = (authority: PublicKey, division: PublicKey, winners: [PublicKey, PublicKey, PublicKey]) =>
+  ix('settle', [
+    meta(authority, true),
+    meta(division, false, true),
+    meta(CONFIG),
+    meta(WORLD_CUP, false, true),
+    meta(TREASURY, false, true),
+    ...winners.map((w) => meta(playerPda(division, w), false, true)),
+  ]);
+
+export const ixWithdraw = (owner: PublicKey, division: PublicKey) =>
+  ix('withdraw', [meta(owner, true, true), meta(division, false, true), meta(playerPda(division, owner), false, true)]);
+
+/** Quem paga e assina: a carteira conectada ou a patrocinadora da demo. */
+export interface Payer {
+  publicKey: PublicKey;
+  label: string;
+  send(conn: Connection, tx: Transaction, extraSigners: Keypair[]): Promise<string>;
+}
+
+export function sponsorPayer(): Payer | null {
+  const raw = import.meta.env.VITE_DEMO_SPONSOR as string | undefined;
+  if (!raw) return null;
+  const kp = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw) as number[]));
+  return {
+    publicKey: kp.publicKey,
+    label: 'Patrocinadora da demo (devnet)',
+    async send(conn, tx, extra) {
+      const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash('confirmed');
+      tx.recentBlockhash = blockhash;
+      tx.feePayer = kp.publicKey;
+      tx.sign(kp, ...extra);
+      const sig = await conn.sendRawTransaction(tx.serialize());
+      await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
+      return sig;
+    },
+  };
+}
+
+export interface SettlementStep {
+  key: 'deposit' | 'settle' | 'withdraw';
+  label: string;
+  sig?: string;
+}
+
+export interface SettlementResult {
+  division: PublicKey;
+  principalPerPlayer: number;
+  players: number;
+  yieldLamports: number;
+  split: { first: number; second: number; third: number; worldCup: number; treasury: number };
+  userPrize: number;
+  userPrincipalBack: number;
+  sigs: Record<SettlementStep['key'], string>;
+}
+
+const PLAYER_SPACE = 8 + 32 + 32 + 8 + 8 + 1;
+
+/**
+ * A temporada inteira na Solana, em três transações:
+ * 1. cria o cofre da liga, deposita o principal de cada participante e injeta o yield simulado;
+ * 2. settle com o top 3 real da simulação: split 40/22/13/20/5;
+ * 3. todos sacam 100% do principal (+ prêmio). Os bots devolvem o saldo à pagadora.
+ * `top3[i] === null` quer dizer "o clube do usuário".
+ */
+export async function runSeasonSettlement(
+  conn: Connection,
+  payer: Payer,
+  userRank: number,
+  onStep: (step: SettlementStep['key'], sig: string) => void,
+  opts: { principalSol?: number; apy?: number; days?: number } = {},
+): Promise<SettlementResult> {
+  const principal = BigInt(Math.round((opts.principalSol ?? 0.1) * LAMPORTS_PER_SOL));
+  const leagueId = BigInt.asUintN(64, BigInt(Date.now()) * 1000n + BigInt(Math.floor(Math.random() * 1000)));
+  const division = divisionPda(leagueId);
+
+  // Top 3 on-chain: o usuário ocupa sua posição real se terminou no G-3; o resto são bots.
+  const bots = [Keypair.generate(), Keypair.generate(), Keypair.generate()];
+  const winners: PublicKey[] = [];
+  let b = 0;
+  for (let pos = 1; pos <= 3; pos++) winners.push(pos === userRank ? payer.publicKey : bots[b++]!.publicKey);
+  const usedBots = bots.slice(0, b);
+  const owners = [payer.publicKey, ...usedBots.map((k) => k.publicKey)];
+
+  // Yield simulado de uma fonte tipo JitoSOL (~7% a.a.) sobre o principal total, pelos 38 dias.
+  const apy = opts.apy ?? 0.07;
+  const days = opts.days ?? 38;
+  const yieldLamports = BigInt(Math.max(10_000, Math.round(Number(principal) * owners.length * apy * (days / 365))));
+
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  const tx1 = new Transaction().add(
+    ixCreateLeague(payer.publicKey, leagueId, 0, principal, 20, now - 60n),
+    ...owners.map((o) => ixDeposit(payer.publicKey, division, o)),
+    ixAccrueYield(payer.publicKey, division, yieldLamports),
+  );
+  const s1 = await payer.send(conn, tx1, []);
+  onStep('deposit', s1);
+
+  const s2 = await payer.send(conn, new Transaction().add(ixSettle(payer.publicKey, division, winners as [PublicKey, PublicKey, PublicKey])), []);
+  onStep('settle', s2);
+
+  const playerInfos = await conn.getMultipleAccountsInfo(owners.map((o) => playerPda(division, o)), 'confirmed');
+  const prizes = playerInfos.map((info) => (info ? Number(info.data.readBigUInt64LE(8 + 32 + 32 + 8)) : 0));
+  const rent = await conn.getMinimumBalanceForRentExemption(PLAYER_SPACE);
+
+  const tx3 = new Transaction();
+  owners.forEach((o) => tx3.add(ixWithdraw(o, division)));
+  usedBots.forEach((k, i) => {
+    const back = Number(principal) + prizes[i + 1]! + (playerInfos[i + 1]?.lamports ?? rent);
+    tx3.add(SystemProgram.transfer({ fromPubkey: k.publicKey, toPubkey: payer.publicKey, lamports: back }));
+  });
+  const s3 = await payer.send(conn, tx3, usedBots);
+  onStep('withdraw', s3);
+
+  const y = Number(yieldLamports);
+  const first = Math.floor((y * 4000) / 10_000);
+  const second = Math.floor((y * 2200) / 10_000);
+  const third = Math.floor((y * 1300) / 10_000);
+  const worldCup = Math.floor((y * 2000) / 10_000);
+  return {
+    division,
+    principalPerPlayer: Number(principal),
+    players: owners.length,
+    yieldLamports: y,
+    split: { first, second, third, worldCup, treasury: y - first - second - third - worldCup },
+    userPrize: prizes[0]!,
+    userPrincipalBack: Number(principal),
+    sigs: { deposit: s1, settle: s2, withdraw: s3 },
+  };
+}
+
+/** Saldo distribuível do WorldCupVault (lamports acima do rent). */
+export async function worldCupBalance(conn: Connection): Promise<number> {
+  const info = await conn.getAccountInfo(WORLD_CUP, 'confirmed');
+  if (!info) return 0;
+  const rent = await conn.getMinimumBalanceForRentExemption(info.data.length);
+  return info.lamports - rent;
+}

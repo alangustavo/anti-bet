@@ -2,7 +2,7 @@
   "name": "anti-bet",
   "private": true,
   "type": "module",
-  "workspaces": ["engine", "league", "web"],
+  "workspaces": ["engine", "web"],
   "scripts": {
     "test": "node --test engine/test/*.test.ts"
   }

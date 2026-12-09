@@ -8,3 +8,6 @@ test-ledger/
 proxy/cache/
 proxy/config.php
 league/data/
+.env.local
+.env.*.local
+web/.env.local

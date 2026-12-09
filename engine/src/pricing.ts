@@ -30,9 +30,10 @@ const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x
 
 /**
  * Passe (C$) = Base de Mercado + Fase Atual + Volatilidade, entre C$ 5 e C$ 50.
- * - Base (0–30): posição do log(tamanho) dentro do universo da rodada. Grande = caro.
- * - Fase (0–12): momentum 24h (−20%..+20%) e giro Volume/Liquidez. Em alta e negociado = caro.
- * - Volatilidade (0–8): ativos explosivos pedem prêmio de risco.
+ * - Base (0–30): log(tamanho) dentro do universo, com curva convexa: só os gigantes ficam caros,
+ *   o que deixa barganhas suficientes para o orçamento da Série D (C$ 100 / teto C$ 12).
+ * - Fase (0–6): momentum 24h (−20%..+20%) e giro Volume/Liquidez. Em alta e negociado = caro.
+ * - Volatilidade (0–4): ativos explosivos pedem prêmio de risco.
  * Cada parcela é relativa ao universo da rodada, então o mercado sempre tem barganhas.
  */
 export function priceUniverse(assets: MarketInput[]): PriceBreakdown[] {
@@ -42,11 +43,11 @@ export function priceUniverse(assets: MarketInput[]): PriceBreakdown[] {
   const hi = Math.max(...logs);
   return assets.map((a, i) => {
     const sizeScore = hi > lo ? (logs[i]! - lo) / (hi - lo) : 0.5;
-    const base = 30 * sizeScore;
+    const base = 30 * sizeScore ** 2.5;
     const momentum = (clamp(a.change24h, -0.2, 0.2) + 0.2) / 0.4; // 0..1
     const turnover = clamp(volumeLiquidity(a) / 2, 0, 1); // giro de 2x ou mais = teto
-    const phase = 8 * momentum + 4 * turnover;
-    const vol = 8 * clamp(a.volatility / 0.1, 0, 1); // 10% de desvio diário = teto
+    const phase = 4 * momentum + 2 * turnover;
+    const vol = 4 * clamp(a.volatility / 0.1, 0, 1); // 10% de desvio diário = teto
     const price = clamp(Math.round((PRICE_MIN + base + phase + vol) * 2) / 2, PRICE_MIN, PRICE_MAX);
     return { id: a.id, price, base, phase, vol };
   });

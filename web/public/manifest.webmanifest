@@ -1,0 +1,10 @@
+{
+  "name": "Anti-Bet · Fantasy Zero-Loss",
+  "short_name": "Anti-Bet",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#040a08",
+  "theme_color": "#040a08",
+  "orientation": "portrait",
+  "icons": []
+}

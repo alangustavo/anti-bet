@@ -67,6 +67,12 @@ switch ($ep) {
         $q = ['vs_currency' => 'usd', 'days' => one_param('days', '/^(1|7|14|30|90|180)$/', '90'), 'interval' => one_param('interval', '/^(daily|hourly)$/', 'daily')];
         $ttl = 3600;
         break;
+    case 'market_chart': // série de 5 min das últimas 24h: replay do Amistoso Turbo
+        $id = one_param('id', ID);
+        $path = "/coins/$id/market_chart";
+        $q = ['vs_currency' => 'usd', 'days' => '1'];
+        $ttl = 300;
+        break;
     case 'trending_pools':
         $path = '/onchain/networks/solana/trending_pools';
         $q = ['page' => one_param('page', '/^[1-5]$/', '1'), 'include' => 'base_token'];

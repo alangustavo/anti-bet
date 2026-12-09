@@ -47,6 +47,8 @@ export class FriendlyMatch {
   private readonly start: Prices;
   private readonly history: { t: number; prices: Prices }[] = [];
   private state: FriendlyState;
+  /** Gols "de jogo" (sem gols contra), com histerese para o placar não oscilar. */
+  private base: Record<Side, number> = { A: 0, B: 0 };
   readonly events: FriendlyEvent[] = [];
 
   constructor(a: Lineup, b: Lineup, startPrices: Prices, opts: { turbo?: boolean } = {}) {
@@ -106,14 +108,14 @@ export class FriendlyMatch {
           if (merged[p.assetId]! / windowMin - 1 >= FRIENDLY.sprintRise) {
             team.sprinted.add(p.assetId);
             team.bonus += FRIENDLY.sprintBonus;
-            fresh.push({ kind: 'sprint', side, t, assetId: p.assetId, text: `${minute(t)} ⚡ Golaço de Arrancada! ${p.assetId} dispara em 3 minutos.` });
+            fresh.push({ kind: 'sprint', side, t, assetId: p.assetId, text: `${minute(t)} Golaço de Arrancada! ${p.assetId} dispara em 3 minutos.` });
           }
         }
         // 🤦 Gol Contra: atacante da cauda longa cai -1,20% no jogo.
         if (p.position === 'FWD' && !team.ownGoaled.has(p.assetId) && returns[p.assetId]! <= FRIENDLY.ownGoalDrop) {
           team.ownGoaled.add(p.assetId);
           team.ownGoals++;
-          fresh.push({ kind: 'own_goal', side, t, assetId: p.assetId, text: `${minute(t)} 🤦 Gol contra! ${p.assetId} desaba ${fmtPct(returns[p.assetId]!)}.` });
+          fresh.push({ kind: 'own_goal', side, t, assetId: p.assetId, text: `${minute(t)} Gol contra! ${p.assetId} desaba ${fmtPct(returns[p.assetId]!)}.` });
         }
       }
     }
@@ -133,22 +135,35 @@ export class FriendlyMatch {
       const backRet = back.reduce((s, p) => s + p.weight * returns[p.assetId]!, 0) / w;
       if (market < 0 && backRet >= 0 && t - team.lastSaveT >= FRIENDLY.sprintWindowSec) {
         team.lastSaveT = t;
-        fresh.push({ kind: 'save', side, t, text: `${minute(t)} 🧤 Defesa milagrosa! Mercado em ${fmtPct(market)}, mas a defesa segura ${fmtPct(backRet)}.` });
+        fresh.push({ kind: 'save', side, t, text: `${minute(t)} Defesa milagrosa! Mercado em ${fmtPct(market)}, mas a defesa segura ${fmtPct(backRet)}.` });
       }
     }
 
-    const { score, counterAttack } = friendlyScore(ret.A, ret.B, this.teams.A.ownGoals, this.teams.B.ownGoals);
+    const raw = friendlyScore(ret.A, ret.B);
+    const counterAttack = raw.counterAttack;
+    const prevBase = { ...this.base };
+    // Histerese: gol sobe na hora, mas só é anulado (VAR) quando o retorno perde um passo inteiro.
     for (const side of ['A', 'B'] as Side[]) {
-      const diff = score[side] - this.state.score[side];
+      const r = raw.score[side];
+      if (r > this.base[side]) this.base[side] = r;
+      else if (r <= this.base[side] - 2) this.base[side] -= 1;
+    }
+    const score = {
+      A: Math.max(0, this.base.A - this.teams.A.ownGoals),
+      B: Math.max(0, this.base.B - this.teams.B.ownGoals),
+    };
+    // Gols e VAR seguem o placar-base; o gol contra já foi narrado no próprio evento.
+    for (const side of ['A', 'B'] as Side[]) {
+      const diff = this.base[side] - prevBase[side];
       for (let i = 0; i < diff; i++) {
         fresh.push({
           kind: 'goal',
           side,
           t,
-          text: `${minute(t)} ⚽ GOL do time ${side}! ${counterAttack ? 'No contra-ataque, ' : ''}retorno ${fmtPct(ret[side])}.`,
+          text: `${minute(t)} GOL do time ${side}! ${counterAttack ? 'No contra-ataque, ' : ''}retorno ${fmtPct(ret[side])}.`,
         });
       }
-      if (diff < 0) fresh.push({ kind: 'var', side, t, text: `${minute(t)} 📺 VAR anula: o time ${side} devolveu o retorno (${fmtPct(ret[side])}).` });
+      if (diff < 0) fresh.push({ kind: 'var', side, t, text: `${minute(t)} VAR anula: o time ${side} devolveu o retorno (${fmtPct(ret[side])}).` });
     }
 
     this.state = { t, score, ret, counterAttack, finished: t >= this.duration };

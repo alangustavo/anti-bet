@@ -11,3 +11,6 @@ league/data/
 .env.local
 .env.*.local
 web/.env.local
+
+# roteiro interno do vídeo (não publicar)
+docs/video-script.md

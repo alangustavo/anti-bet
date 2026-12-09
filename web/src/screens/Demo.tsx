@@ -5,7 +5,8 @@ import type { Transaction, Keypair } from '@solana/web3.js';
 import { botLineup, dailyReturns, DIVISIONS, LEAGUE, simulateSeason, zoneOf, type Lineup, type SeasonRound } from '@engine';
 import { useGame } from '../lib/store';
 import { dailyCloses, pool, type Asset } from '../lib/market';
-import { BOT_IDS, CLUB_COLORS, CLUB_NAMES, fmtPct, toPool, USER_CLUB } from '../lib/squad';
+import { BOT_IDS, CLUB_COLORS, fmtPct, toPool, USER_CLUB } from '../lib/squad';
+import { useI18n, type Dict } from '../lib/i18n';
 import { explorer, runSeasonSettlement, sol, sponsorPayer, type Payer, type SettlementResult, type SettlementStep } from '../lib/solana';
 import { CountUp, Scoreboard } from '../components/ui';
 import { championship, crowd, goalBurst, haptic, ping, whistle } from '../lib/fx';
@@ -14,6 +15,7 @@ type Phase = 'intro' | 'loading' | 'playing' | 'final';
 
 interface SeasonData {
   rounds: SeasonRound[];
+  lineups: Record<string, Lineup>;
   from: Date;
   to: Date;
   assets: number;
@@ -34,7 +36,7 @@ function seasonPool(assets: Asset[], lineup: Lineup): Asset[] {
   return assets.filter((a) => ids.has(a.id));
 }
 
-async function buildSeason(assets: Asset[], lineup: Lineup, offset: number, onProgress: (done: number, total: number) => void): Promise<SeasonData> {
+async function buildSeason(t: Dict, assets: Asset[], lineup: Lineup, offset: number, onProgress: (done: number, total: number) => void): Promise<SeasonData> {
   const league = seasonPool(assets, lineup);
   let done = 0;
   const series = await pool(league, 8, async (a) => {
@@ -48,7 +50,7 @@ async function buildSeason(assets: Asset[], lineup: Lineup, offset: number, onPr
   const maps = series.map(([id, s]) => [id, new Map(s.map((c) => [day(c.t), c.close]))] as const);
   const common = [...maps[0]![1].keys()].filter((d) => maps.every(([, m]) => m.has(d))).sort((x, y) => x - y);
   const need = LEAGUE.rounds + 1;
-  if (common.length < need) throw new Error(`Só há ${common.length} dias em comum entre os ativos; preciso de ${need}.`);
+  if (common.length < need) throw new Error(t.demo.notEnoughDays(common.length, need));
   const end = common.length - offset;
   const window = common.slice(Math.max(0, end - need), end);
   const closes = Object.fromEntries(maps.map(([id, m]) => [id, window.map((d) => m.get(d)!)]));
@@ -58,7 +60,7 @@ async function buildSeason(assets: Asset[], lineup: Lineup, offset: number, onPr
   const lineups: Record<string, Lineup> = { [USER_CLUB]: lineup };
   for (const id of BOT_IDS) lineups[id] = botLineup(id, p, 'D', `temporada-${window[0]}`);
   const rounds = simulateSeason([USER_CLUB, ...BOT_IDS], (c) => lineups[c]!, returns);
-  return { rounds, from: new Date(window[0]! * 86_400_000), to: new Date(window.at(-1)! * 86_400_000), assets: league.length };
+  return { rounds, lineups, from: new Date(window[0]! * 86_400_000), to: new Date(window.at(-1)! * 86_400_000), assets: league.length };
 }
 
 function useWalletPayer(): Payer | null {
@@ -67,7 +69,7 @@ function useWalletPayer(): Payer | null {
     if (!publicKey) return null;
     return {
       publicKey,
-      label: wallet?.adapter.name ?? 'Carteira',
+      label: wallet?.adapter.name ?? 'Wallet',
       async send(conn, tx: Transaction, extra: Keypair[]) {
         const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash('confirmed');
         tx.recentBlockhash = blockhash;
@@ -81,7 +83,8 @@ function useWalletPayer(): Payer | null {
 }
 
 export default function Demo() {
-  const { assets, lineup, loading } = useGame();
+  const { assets, lineup, loading, setLastSeason } = useGame();
+  const { t } = useI18n();
   const [phase, setPhase] = useState<Phase>('intro');
   const [progress, setProgress] = useState<[number, number]>([0, 0]);
   const [season, setSeason] = useState<SeasonData | null>(null);
@@ -99,8 +102,9 @@ export default function Demo() {
     setPhase('loading');
     setProgress([0, 0]);
     try {
-      const s = await buildSeason(assets, lineup, off, (d, t) => setProgress([d, t]));
+      const s = await buildSeason(t, assets, lineup, off, (d, n) => setProgress([d, n]));
       setSeason(s);
+      setLastSeason({ rounds: s.rounds, lineups: s.lineups });
       setRound(0);
       setPhase('playing');
       whistle();
@@ -133,15 +137,16 @@ export default function Demo() {
     const theirs = myMatch.home === USER_CLUB ? myMatch.result.awayGoals : myMatch.result.homeGoals;
     if (mine > theirs) {
       haptic.goal();
-      setFlash(mine - theirs >= 2 ? 'GOLEADA!' : 'VITÓRIA!');
+      setFlash(mine - theirs >= 2 ? t.demo.rout : t.demo.win);
       if (mine - theirs >= 2) goalBurst(0.5, 0.25);
     } else if (mine === theirs) setFlash(null);
     else {
       haptic.bad();
       setFlash(null);
     }
-    const t = setTimeout(() => setFlash(null), 300);
-    return () => clearTimeout(t);
+    const tm = setTimeout(() => setFlash(null), 300);
+    return () => clearTimeout(tm);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myMatch]);
 
   if (loading || !lineup) return <div className="skeleton mt16" style={{ height: 300 }} />;
@@ -150,10 +155,10 @@ export default function Demo() {
     <div>
       <div className="row between" style={{ marginTop: 4 }}>
         <div>
-          <div className="eyebrow lime">Modo Demo · Juízes</div>
-          <h2 className="mt8">Temporada relâmpago</h2>
+          <div className="eyebrow lime">{t.demo.eyebrow}</div>
+          <h2 className="mt8">{t.demo.title}</h2>
         </div>
-        <span className="chip lime"><span className="dot" /> Série D</span>
+        <span className="chip lime"><span className="dot" /> {t.home.divisionName('D')}</span>
       </div>
 
       <AnimatePresence mode="wait">
@@ -163,29 +168,29 @@ export default function Demo() {
               <div className="row" style={{ gap: 14 }}>
                 <motion.div style={{ fontSize: 54 }} animate={{ rotate: [0, -8, 8, 0] }} transition={{ repeat: Infinity, duration: 2.4 }}>⏱️</motion.div>
                 <div>
-                  <h3>38 dias reais em 15 segundos</h3>
+                  <h3>{t.demo.introTitle}</h3>
                   <p className="muted small" style={{ margin: '4px 0 0' }}>
-                    Velas diárias da CoinGecko Analyst API. 20 clubes, turno e returno, mando de campo, Empate Espelho e desempate por vitórias.
+                    {t.demo.introText}
                   </p>
                 </div>
               </div>
               <ol className="small muted" style={{ margin: '14px 0 0', paddingLeft: 18, display: 'grid', gap: 4 }}>
-                <li>Seu elenco enfrenta 19 clubes-bot com dados reais do mercado.</li>
-                <li>No fim, o top 3 vai para a Solana: cofre, yield e split 40/22/13/20/5.</li>
-                <li>Todo mundo, inclusive quem caiu, saca 100% do principal.</li>
+                <li>{t.demo.step1}</li>
+                <li>{t.demo.step2}</li>
+                <li>{t.demo.step3}</li>
               </ol>
             </div>
             {err && <div className="card" style={{ borderColor: 'var(--red)' }}>⚠️ {err}</div>}
-            <button className="btn primary block" onClick={() => start()}>🏁 Apito inicial</button>
+            <button className="btn primary block" onClick={() => start()}>{t.demo.kickoff}</button>
           </motion.div>
         )}
 
         {phase === 'loading' && (
           <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="card mt16 center">
             <motion.div style={{ fontSize: 56 }} animate={{ y: [0, -24, 0] }} transition={{ repeat: Infinity, duration: 0.9, ease: 'easeInOut' }}>⚽</motion.div>
-            <h3 className="mt8">Puxando velas diárias reais</h3>
+            <h3 className="mt8">{t.demo.loadingTitle}</h3>
             <p className="muted small">
-              CoinGecko · {progress[0]}/{progress[1] || '…'} ativos · 90 dias
+              {t.demo.loadingText(progress[0], progress[1])}
             </p>
             <div className="progress mt12">
               <motion.div animate={{ width: `${progress[1] ? (progress[0] / progress[1]) * 100 : 5}%` }} />
@@ -206,14 +211,14 @@ export default function Demo() {
                 top={
                   <>
                     <span className="clock">R{String(round).padStart(2, '0')}</span>
-                    <span className="chip" style={{ marginLeft: 6 }}>{myMatch.home === USER_CLUB ? '🏠 Em casa · capitão 2,5×' : '✈️ Fora · escudo 50%'}</span>
+                    <span className="chip" style={{ marginLeft: 6 }}>{myMatch.home === USER_CLUB ? t.demo.home : t.demo.away}</span>
                   </>
                 }
                 bottom={
                   <div className="row between small mono">
                     <span className={myMatch.result.home.ret >= 0 ? 'up' : 'down'}>{fmtPct(myMatch.result.home.ret)}</span>
                     <span className="muted">
-                      {myMatch.result.mirror ? '🪞 Empate Espelho' : myMatch.result.counterAttack ? '🔁 Contra-ataque' : 'retorno ponderado do dia'}
+                      {myMatch.result.mirror ? t.demo.mirror : myMatch.result.counterAttack ? t.demo.counter : t.demo.weighted}
                     </span>
                     <span className={myMatch.result.away.ret >= 0 ? 'up' : 'down'}>{fmtPct(myMatch.result.away.ret)}</span>
                   </div>
@@ -233,7 +238,7 @@ export default function Demo() {
                     void start(o);
                   }}
                 >
-                  🔁 Outra temporada (janela −{(offset + 7) % 45}d)
+                  {t.demo.again((offset + 7) % 45)}
                 </button>
               </div>
             )}
@@ -245,36 +250,38 @@ export default function Demo() {
 }
 
 function SeasonHeader({ season, round }: { season: SeasonData; round: number }) {
+  const { t, lang } = useI18n();
   const total = season.rounds.length;
-  const turno = round <= total / 2 ? 'Turno (ida)' : 'Returno (volta)';
-  const fmt = (d: Date) => d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+  const turno = round <= total / 2 ? t.demo.firstLeg : t.demo.secondLeg;
+  const fmt = (d: Date) => d.toLocaleDateString(lang === 'pt' ? 'pt-BR' : 'en-US', { day: '2-digit', month: 'short', timeZone: 'UTC' });
   return (
     <div className="card" style={{ padding: 12 }}>
       <div className="row between small">
         <span>
-          <b className="mono" style={{ color: 'var(--ice)', fontSize: 15 }}>Rodada {Math.max(1, round)}/{total}</b> <span className="muted">· {turno}</span>
+          <b className="mono" style={{ color: 'var(--ice)', fontSize: 15 }}>{t.demo.round(Math.max(1, round), total)}</b> <span className="muted">· {turno}</span>
         </span>
         <span className="muted mono">{fmt(season.from)} → {fmt(season.to)}</span>
       </div>
       <div className="progress mt8">
         <motion.div animate={{ width: `${(round / total) * 100}%` }} transition={{ ease: 'linear', duration: 0.3 }} />
       </div>
-      <div className="small muted mt8">{season.assets} ativos reais · 380 jogos · dados CoinGecko</div>
+      <div className="small muted mt8">{t.demo.meta(season.assets)}</div>
     </div>
   );
 }
 
 function LeagueTable({ rows }: { rows: SeasonRound['table'] }) {
+  const { t, club } = useI18n();
   return (
     <div className="card" style={{ padding: 10 }}>
       <div className="table">
         <div className="tr head">
           <span>#</span>
-          <span>Clube</span>
-          <span className="n">V</span>
-          <span className="n">E</span>
-          <span className="n">D</span>
-          <span className="pts">Pts</span>
+          <span>{t.demo.tableClub}</span>
+          <span className="n">{t.demo.tableW}</span>
+          <span className="n">{t.demo.tableD}</span>
+          <span className="n">{t.demo.tableL}</span>
+          <span className="pts">{t.demo.tablePts}</span>
         </div>
         {rows.map((r, i) => {
           const zone = zoneOf(i + 1);
@@ -288,7 +295,7 @@ function LeagueTable({ rows }: { rows: SeasonRound['table'] }) {
               <span className="pos">{i + 1}</span>
               <span className="club">
                 <i style={{ background: CLUB_COLORS[r.clubId] }} />
-                {CLUB_NAMES[r.clubId]}
+                {club(r.clubId)}
               </span>
               <span className="n">{r.wins}</span>
               <span className="n muted">{r.draws}</span>
@@ -299,18 +306,19 @@ function LeagueTable({ rows }: { rows: SeasonRound['table'] }) {
         })}
       </div>
       <div className="row small mt8" style={{ gap: 14 }}>
-        <span className="row" style={{ gap: 6 }}><i style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--lime)' }} /> G-3 · sobe e divide 75% do yield</span>
-        <span className="row" style={{ gap: 6 }}><i style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--red)' }} /> Z-4</span>
+        <span className="row" style={{ gap: 6 }}><i style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--lime)' }} /> {t.demo.legendPromo}</span>
+        <span className="row" style={{ gap: 6 }}><i style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--red)' }} /> {t.demo.legendReleg}</span>
       </div>
     </div>
   );
 }
 
 function RoundResults({ round }: { round: SeasonRound }) {
-  const short = (id: string) => (CLUB_NAMES[id] ?? id).split(' ').slice(-1)[0];
+  const { t, club } = useI18n();
+  const short = (id: string) => club(id).split(' ').slice(-1)[0];
   return (
     <div className="card" style={{ padding: 12 }}>
-      <div className="eyebrow">Outros jogos da rodada</div>
+      <div className="eyebrow">{t.demo.otherGames}</div>
       <div className="results mt8">
         {round.matches
           .filter((m) => m.home !== USER_CLUB && m.away !== USER_CLUB)
@@ -327,6 +335,7 @@ function RoundResults({ round }: { round: SeasonRound }) {
 }
 
 function FinalReveal({ season }: { season: SeasonData }) {
+  const { t } = useI18n();
   const table = season.rounds.at(-1)!.table;
   const rank = table.findIndex((r) => r.clubId === USER_CLUB) + 1;
   const me = table[rank - 1]!;
@@ -340,7 +349,7 @@ function FinalReveal({ season }: { season: SeasonData }) {
       ping(520);
     }
   }, [zone]);
-  const title = rank === 1 ? 'CAMPEÃO DA SÉRIE D!' : zone === 'promotion' ? `${rank}º LUGAR · ACESSO!` : zone === 'relegation' ? `${rank}º lugar · Z-4` : `${rank}º lugar`;
+  const title = rank === 1 ? t.demo.champion : zone === 'promotion' ? t.demo.promoted(rank) : zone === 'relegation' ? t.demo.relegated(rank) : t.demo.place(rank);
   return (
     <>
       <motion.div
@@ -354,14 +363,14 @@ function FinalReveal({ season }: { season: SeasonData }) {
         </motion.div>
         <h1 style={{ fontSize: 30 }} className={zone === 'promotion' ? 'gold' : ''}>{title}</h1>
         <p className="muted small" style={{ margin: '6px 0 0' }}>
-          {me.points} pts · {me.wins}V {me.draws}E {me.losses}D · saldo de retorno {fmtPct(me.returnSum)}
+          {t.demo.finalLine(me.points, me.wins, me.draws, me.losses, fmtPct(me.returnSum))}
         </p>
         <p className="small" style={{ margin: '10px 0 0' }}>
           {zone === 'promotion'
-            ? 'Sobe para a Série C e libera as Ações Tokenizadas.'
+            ? t.demo.promoText
             : zone === 'relegation'
-              ? 'Ficou no Z-4, mas o principal volta inteiro. Sem perda, só aprendizado.'
-              : 'Fora do G-3: sem prêmio desta vez, mas 100% do principal volta.'}
+              ? t.demo.relegText
+              : t.demo.midText}
         </p>
       </motion.div>
       <Settlement rank={rank} />
@@ -371,6 +380,7 @@ function FinalReveal({ season }: { season: SeasonData }) {
 
 function Settlement({ rank }: { rank: number }) {
   const { connection } = useConnection();
+  const { t } = useI18n();
   const walletPayer = useWalletPayer();
   const sponsor = useMemo(() => sponsorPayer(), []);
   const payer = walletPayer ?? sponsor;
@@ -380,9 +390,9 @@ function Settlement({ rank }: { rank: number }) {
   const [err, setErr] = useState<string | null>(null);
 
   const steps: { key: SettlementStep['key']; label: string }[] = [
-    { key: 'deposit', label: 'Cofre da liga + depósitos + yield (≈7% a.a.)' },
-    { key: 'settle', label: 'Settle: split 40/22/13/20/5 do yield' },
-    { key: 'withdraw', label: 'Saque de 100% do principal' },
+    { key: 'deposit', label: t.demo.stepDeposit },
+    { key: 'settle', label: t.demo.stepSettle },
+    { key: 'withdraw', label: t.demo.stepWithdraw },
   ];
 
   const run = async () => {
@@ -411,14 +421,14 @@ function Settlement({ rank }: { rank: number }) {
     <motion.div className="card glow" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
       <div className="row between">
         <div>
-          <div className="eyebrow lime">Solana devnet · transação real</div>
-          <h3 className="mt8">Fechar a temporada on-chain</h3>
+          <div className="eyebrow lime">{t.demo.chainEyebrow}</div>
+          <h3 className="mt8">{t.demo.chainTitle}</h3>
         </div>
         <span style={{ fontSize: 34 }}>🔐</span>
       </div>
       <p className="small muted" style={{ margin: '8px 0 12px' }}>
-        Pagadora: <b style={{ color: 'var(--ice)' }}>{payer?.label ?? '—'}</b>
-        {!walletPayer && ' · conecte sua carteira (devnet) no topo para assinar você mesmo.'}
+        {t.demo.payer} <b style={{ color: 'var(--ice)' }}>{walletPayer ? payer?.label : payer ? t.demo.sponsorPayer : '—'}</b>
+        {!walletPayer && t.demo.connectHint}
       </p>
 
       <div className="steps">
@@ -443,7 +453,7 @@ function Settlement({ rank }: { rank: number }) {
 
       {state !== 'done' && (
         <button className="btn primary block mt16" onClick={run} disabled={!payer || running}>
-          {running ? 'Assinando na Solana…' : state === 'error' ? 'Tentar de novo' : '⛓️ Executar na Solana'}
+          {running ? t.demo.running : state === 'error' ? t.demo.retry : t.demo.run}
         </button>
       )}
 
@@ -453,33 +463,35 @@ function Settlement({ rank }: { rank: number }) {
 }
 
 function SettlementSummary({ r, rank }: { r: SettlementResult; rank: number }) {
+  const { t } = useI18n();
+  const L = t.demo.splitRows;
   const rows = [
-    ['🥇 Campeão', r.split.first, 'var(--gold)', 1],
-    ['🥈 Vice', r.split.second, '#e6e6e6', 2],
-    ['🥉 3º lugar', r.split.third, '#d08a4e', 3],
-    ['🏆 Copa do Mundo', r.split.worldCup, 'var(--lime)', 0],
-    ['🏛️ Protocolo', r.split.treasury, 'var(--muted)', 0],
+    [L.first, r.split.first, 'var(--gold)', 1],
+    [L.second, r.split.second, '#e6e6e6', 2],
+    [L.third, r.split.third, '#d08a4e', 3],
+    [L.worldCup, r.split.worldCup, 'var(--lime)', 0],
+    [L.treasury, r.split.treasury, 'var(--muted)', 0],
   ] as const;
   const max = r.split.first;
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt16">
       <div className="grid2">
         <div className="stat">
-          <div className="eyebrow">Principal devolvido</div>
+          <div className="eyebrow">{t.demo.principalBack}</div>
           <div className="v lime">
             <CountUp to={sol(r.userPrincipalBack)} format={(v) => `◎ ${v.toFixed(4)}`} />
           </div>
           <div className="small lime">100% ✓</div>
         </div>
         <div className="stat">
-          <div className="eyebrow">Seu prêmio</div>
+          <div className="eyebrow">{t.demo.yourPrize}</div>
           <div className="v gold">
             <CountUp to={sol(r.userPrize)} format={(v) => `◎ ${v.toFixed(6)}`} />
           </div>
-          <div className="small muted">{rank <= 3 ? `${rank}º lugar` : 'fora do G-3'}</div>
+          <div className="small muted">{rank <= 3 ? t.demo.place(rank) : t.demo.outsideG3}</div>
         </div>
       </div>
-      <div className="eyebrow mt16">Yield da liga: ◎ {sol(r.yieldLamports).toFixed(6)}</div>
+      <div className="eyebrow mt16">{t.demo.leagueYield(sol(r.yieldLamports).toFixed(6))}</div>
       <div className="split mt8">
         {rows.map(([label, v, color, pos], i) => (
           <div className="bar" key={label}>
@@ -492,7 +504,7 @@ function SettlementSummary({ r, rank }: { r: SettlementResult; rank: number }) {
         ))}
       </div>
       <a className="chip lime mt12" href={explorer('address', r.division.toBase58())} target="_blank" rel="noreferrer">
-        Cofre desta liga no Explorer ↗
+        {t.demo.vaultLink}
       </a>
     </motion.div>
   );

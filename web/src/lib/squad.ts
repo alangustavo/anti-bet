@@ -1,36 +1,16 @@
-import { botLineup, DIVISIONS, WEIGHT_MAX, WEIGHT_MIN, type DivisionId, type Lineup, type PoolAsset } from '@engine';
+import { botLineup, DIVISIONS, sideOf, WEIGHT_MAX, WEIGHT_MIN, type DivisionId, type Lineup, type PoolAsset } from '@engine';
 import type { Asset } from './market';
 
 export const USER_CLUB = 'anti-bet-fc';
 
-export const CLUB_NAMES: Record<string, string> = {
-  [USER_CLUB]: 'Anti-Bet FC',
-  b1: 'Atlético Satoshi',
-  b2: 'Hodl Futebol Clube',
-  b3: 'Sporting Staking',
-  b4: 'União Ledger',
-  b5: 'Real Validador',
-  b6: 'Esporte Clube Gas Fee',
-  b7: 'Fork United',
-  b8: 'Nova Liquidez',
-  b9: 'Unidos da Volatilidade',
-  b10: 'Associação Cold Wallet',
-  b11: 'Grêmio Recreativo Airdrop',
-  b12: 'Bloco Gênesis',
-  b13: 'Mineradores do Norte',
-  b14: 'Clube Atlético Oráculo',
-  b15: 'Sociedade Esportiva Slippage',
-  b16: 'Ponte Cross-Chain',
-  b17: 'Operário do Mempool',
-  b18: 'Tesouraria FC',
-  b19: 'Racing Halving',
-};
+/** Ids dos clubes; os nomes vêm do i18n (useI18n().club). */
+export const CLUB_IDS = [USER_CLUB, ...Array.from({ length: 19 }, (_, i) => `b${i + 1}`)];
 
 export const CLUB_COLORS: Record<string, string> = Object.fromEntries(
-  Object.keys(CLUB_NAMES).map((id, i) => [id, `hsl(${(i * 137.5) % 360} 70% 60%)`]),
+  CLUB_IDS.map((id, i) => [id, `hsl(${(i * 137.5) % 360} 70% 60%)`]),
 );
 
-export const BOT_IDS = Object.keys(CLUB_NAMES).filter((id) => id !== USER_CLUB);
+export const BOT_IDS = CLUB_IDS.filter((id) => id !== USER_CLUB);
 
 export function toPool(assets: Asset[]): PoolAsset[] {
   return assets.map((a) => ({ id: a.id, position: a.position, price: a.price }));
@@ -82,6 +62,19 @@ export function setWeight(lineup: Lineup, assetId: string, target: number): Line
   const biggest = picks.reduce((a, b) => (b.weight > a.weight ? b : a));
   biggest.weight = Math.round((biggest.weight + dust) * 10_000) / 10_000;
   return { ...lineup, picks };
+}
+
+/** Alterna long/short de um ativo. */
+export function toggleSide(lineup: Lineup, assetId: string): Lineup {
+  return {
+    ...lineup,
+    picks: lineup.picks.map((p) => (p.assetId === assetId ? { ...p, side: sideOf(p) === 'short' ? 'long' : 'short' } : p)),
+  };
+}
+
+export function sideCount(lineup: Lineup): { long: number; short: number } {
+  const short = lineup.picks.filter((p) => sideOf(p) === 'short').length;
+  return { long: lineup.picks.length - short, short };
 }
 
 export function swapAsset(lineup: Lineup, outId: string, incoming: Asset): Lineup {

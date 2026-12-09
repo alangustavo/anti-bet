@@ -1,7 +1,8 @@
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, animate } from 'motion/react';
 import { useEffect, useId, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { CLUB_COLORS, CLUB_NAMES } from '../lib/squad';
+import { CLUB_COLORS } from '../lib/squad';
+import { useI18n } from '../lib/i18n';
 
 /** Número que "rola" até o valor novo. */
 export function AnimatedNumber({ value, format, className }: { value: number; format: (v: number) => string; className?: string }) {
@@ -96,7 +97,7 @@ export function Sheet({ open, onClose, children }: { open: boolean; onClose: () 
 }
 
 export function Crest({ club, size = 46 }: { club: string; size?: number }) {
-  const name = CLUB_NAMES[club] ?? club;
+  const name = useI18n().club(club);
   const initials = name
     .split(' ')
     .filter((w) => w.length > 2 || /^[A-Z]/.test(w))
@@ -138,13 +139,14 @@ export function Scoreboard({
   bottom?: ReactNode;
   flash?: string | null;
 }) {
+  const { club } = useI18n();
   return (
     <div className="scoreboard">
       {top && <div className="row" style={{ justifyContent: 'center', marginBottom: 12 }}>{top}</div>}
       <div className="teams">
         <div className="team">
           <Crest club={home} />
-          <div className="tname">{CLUB_NAMES[home] ?? home}</div>
+          <div className="tname">{club(home)}</div>
         </div>
         <div className="score">
           <FlipDigit value={homeGoals} />
@@ -153,7 +155,7 @@ export function Scoreboard({
         </div>
         <div className="team">
           <Crest club={away} />
-          <div className="tname">{CLUB_NAMES[away] ?? away}</div>
+          <div className="tname">{club(away)}</div>
         </div>
       </div>
       {bottom && <div className="mt12">{bottom}</div>}

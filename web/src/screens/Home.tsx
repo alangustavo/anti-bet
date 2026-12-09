@@ -8,6 +8,7 @@ import { AnimatedNumber, rise, stagger } from '../components/ui';
 import { fmtPct, fmtUsd } from '../lib/squad';
 import { haptic } from '../lib/fx';
 import { Trophy } from '../components/Trophy';
+import { useI18n } from '../lib/i18n';
 
 function Ticker() {
   const { assets } = useGame();
@@ -32,6 +33,7 @@ function Ticker() {
 }
 
 function WorldCupVaultCard() {
+  const { t } = useI18n();
   const { connection } = useConnection();
   const [lamports, setLamports] = useState<number | null>(null);
   const [pulse, setPulse] = useState(0);
@@ -59,27 +61,23 @@ function WorldCupVaultCard() {
       <motion.div className="trophy" key={pulse} initial={{ rotate: -12, scale: 0.8 }} animate={{ rotate: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 10 }}>
         <Trophy size={104} />
       </motion.div>
-      <div className="eyebrow">WorldCupVault · on-chain</div>
+      <div className="eyebrow">{t.home.vaultEyebrow}</div>
       <div className="amount mt8">
         {lamports === null ? <span className="skeleton" style={{ display: 'inline-block', width: 180, height: 40 }} /> : <AnimatedNumber value={sol(lamports)} format={(v) => `◎ ${v.toFixed(6)}`} />}
       </div>
       <p className="muted small" style={{ margin: '6px 0 10px', maxWidth: 270 }}>
-        20% do rendimento de <b style={{ color: 'var(--ice)' }}>todas as divisões</b> cai aqui. Superpote do Campeonato Mundial: 50/30/20.
+        {t.home.vaultText1} <b style={{ color: 'var(--ice)' }}>{t.home.vaultStrong}</b> {t.home.vaultText2}
       </p>
       <a className="chip gold" href={explorer('address', WORLD_CUP.toBase58())} target="_blank" rel="noreferrer">
-        <span className="dot" /> Auditar no Solana Explorer ↗
+        <span className="dot" /> {t.home.audit}
       </a>
     </motion.div>
   );
 }
 
 function Ladder() {
-  const rows: { id: DivisionId; extra: string }[] = [
-    { id: 'A', extra: 'Cauda longa Solana' },
-    { id: 'B', extra: 'Mid-caps · AI · DePIN · RWA' },
-    { id: 'C', extra: 'Ações tokenizadas' },
-    { id: 'D', extra: 'Top 100 CoinGecko' },
-  ];
+  const { t } = useI18n();
+  const rows: { id: DivisionId; extra: string }[] = (['A', 'B', 'C', 'D'] as const).map((id) => ({ id, extra: t.home.ladder[id] }));
   return (
     <div className="ladder mt12">
       {rows.map((r, i) => {
@@ -94,12 +92,12 @@ function Ladder() {
             style={{ marginLeft: `${(3 - i) * 0}px` }}
           >
             <div>
-              <b>{d.name}</b> <span className="muted">· {r.extra}</span>
+              <b>{t.home.divisionName(r.id)}</b> <span className="muted">· {r.extra}</span>
             </div>
             <div className="row small mono">
               <span className="muted">C$ {d.budget}</span>
               <span className={r.id === 'D' ? 'lime' : ''}>${d.entryUsd.toFixed(2)}</span>
-              {r.id === 'D' && <span className="chip lime" style={{ padding: '2px 8px' }}>você</span>}
+              {r.id === 'D' && <span className="chip lime" style={{ padding: '2px 8px' }}>{t.home.you}</span>}
             </div>
           </motion.div>
         );
@@ -110,19 +108,19 @@ function Ladder() {
 
 export default function Home() {
   const { go } = useGame();
+  const { t } = useI18n();
   return (
     <motion.div variants={stagger} initial="hidden" animate="show">
       <Ticker />
       <motion.section variants={rise} className="hero">
-        <div className="eyebrow">Fantasy de cripto · Zero-Loss · Solana</div>
+        <div className="eyebrow">{t.home.eyebrow}</div>
         <h1 className="mt8">
-          Aposta? <span className="stroke">Não.</span>
+          {t.home.titleA} <span className="stroke">{t.home.titleNo}</span>
           <br />
-          Escale, <span className="lime">analise</span> e saque 100%.
+          {t.home.titleB} <span className="lime">{t.home.titleAnalyze}</span> {t.home.titleC}
         </h1>
         <p className="muted" style={{ margin: '12px 0 0' }}>
-          Seu depósito fica travado num cofre on-chain gerando rendimento. Quem ganha a liga leva o yield. Quem perde saca{' '}
-          <b style={{ color: 'var(--ice)' }}>todo o principal</b> de volta.
+          {t.home.lead} <b style={{ color: 'var(--ice)' }}>{t.home.leadStrong}</b> {t.home.leadEnd}
         </p>
       </motion.section>
 
@@ -130,47 +128,54 @@ export default function Home() {
         <WorldCupVaultCard />
 
         <motion.button variants={rise} className="cta-tile" onClick={() => (haptic.tap(), go('demo'))}>
-          <div className="eyebrow lime">Modo Demo · Juízes</div>
-          <h2 className="mt8">38 rodadas em 15 segundos</h2>
+          <div className="eyebrow lime">{t.home.demoEyebrow}</div>
+          <h2 className="mt8">{t.home.demoTitle}</h2>
           <p className="muted small" style={{ margin: '6px 0 0', maxWidth: 260 }}>
-            Velas diárias reais da CoinGecko, turno e returno, G-3 e o split 40/22/13/20/5 executado na Solana.
+            {t.home.demoText}
           </p>
           <div className="big-ico">⚡</div>
         </motion.button>
 
         <motion.div variants={rise} className="grid2">
           <button className="cta-tile blue" onClick={() => (haptic.tap(), go('friendly'))}>
-            <div className="eyebrow" style={{ color: 'var(--blue)' }}>Amistoso</div>
-            <h3 className="mt8">Ao vivo · Turbo</h3>
-            <p className="muted small" style={{ margin: '4px 0 0' }}>Gols com preço real</p>
+            <div className="eyebrow" style={{ color: 'var(--blue)' }}>{t.home.friendlyEyebrow}</div>
+            <h3 className="mt8">{t.home.friendlyTitle}</h3>
+            <p className="muted small" style={{ margin: '4px 0 0' }}>{t.home.friendlyText}</p>
             <div className="big-ico" style={{ fontSize: 40 }}>⚽</div>
           </button>
           <button className="cta-tile" onClick={() => (haptic.tap(), go('squad'))}>
-            <div className="eyebrow lime">Elenco</div>
-            <h3 className="mt8">Monte seu 1-3-3-4</h3>
-            <p className="muted small" style={{ margin: '4px 0 0' }}>Scout educativo</p>
+            <div className="eyebrow lime">{t.home.squadEyebrow}</div>
+            <h3 className="mt8">{t.home.squadTitle}</h3>
+            <p className="muted small" style={{ margin: '4px 0 0' }}>{t.home.squadText}</p>
             <div className="big-ico" style={{ fontSize: 40 }}>📋</div>
           </button>
         </motion.div>
 
+        <motion.button variants={rise} className="cta-tile gold" onClick={() => (haptic.tap(), go('sponsor'))}>
+          <div className="eyebrow" style={{ color: 'var(--gold)' }}>{t.home.sponsorEyebrow}</div>
+          <h3 className="mt8">{t.home.sponsorTitle}</h3>
+          <p className="muted small" style={{ margin: '4px 0 0', maxWidth: 260 }}>{t.home.sponsorText}</p>
+          <div className="big-ico" style={{ fontSize: 40 }}>🤝</div>
+        </motion.button>
+
         <motion.div variants={rise} className="card">
           <div className="row between">
-            <h3>Pirâmide de divisões</h3>
-            <span className="chip">G-3 sobe · Z-4 cai</span>
+            <h3>{t.home.pyramid}</h3>
+            <span className="chip">{t.home.pyramidChip}</span>
           </div>
-          <p className="muted small" style={{ margin: '6px 0 0' }}>Ninguém compra vaga na Série A. Todo mundo começa na D e sobe no mérito.</p>
+          <p className="muted small" style={{ margin: '6px 0 0' }}>{t.home.pyramidText}</p>
           <Ladder />
         </motion.div>
 
         <motion.div variants={rise} className="card">
-          <h3>Como o dinheiro se move</h3>
+          <h3>{t.home.moneyTitle}</h3>
           <div className="split mt12">
             {[
-              ['Campeão', 40, 'var(--gold)'],
-              ['Vice', 22, '#e6e6e6'],
-              ['3º lugar', 13, '#d08a4e'],
-              ['Copa do Mundo', 20, 'var(--lime)'],
-              ['Protocolo', 5, 'var(--muted)'],
+              [t.home.split.first, 40, 'var(--gold)'],
+              [t.home.split.second, 22, '#e6e6e6'],
+              [t.home.split.third, 13, '#d08a4e'],
+              [t.home.split.worldCup, 20, 'var(--lime)'],
+              [t.home.split.treasury, 5, 'var(--muted)'],
             ].map(([label, pct, color], i) => (
               <div className="bar" key={label as string}>
                 <span>{label}</span>
@@ -184,13 +189,13 @@ export default function Home() {
                     transition={{ delay: i * 0.08, type: 'spring', stiffness: 80, damping: 16 }}
                   />
                 </div>
-                <span className="mono" style={{ textAlign: 'right' }}>{pct}% <span className="muted">yield</span></span>
+                <span className="mono" style={{ textAlign: 'right' }}>{pct}% <span className="muted">{t.home.yieldWord}</span></span>
               </div>
             ))}
           </div>
           <div className="tip mt12">
             <span>🛡️</span>
-            <span>O principal nunca entra no split. Se o protocolo sumir, cada jogador saca sozinho após 7 dias de carência.</span>
+            <span>{t.home.safety}</span>
           </div>
         </motion.div>
       </div>

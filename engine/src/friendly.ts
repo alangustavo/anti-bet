@@ -2,12 +2,12 @@ import { signedReturn, type Lineup } from './lineup.ts';
 import { mvpAndAnchor, teamPerformance, type PickContribution, type Returns } from './match.ts';
 import { FRIENDLY } from './rules.ts';
 
-export type Side = 'A' | 'B';
+export type TeamSide = 'A' | 'B';
 export type FriendlyEventKind = 'goal' | 'var' | 'sprint' | 'save' | 'own_goal' | 'kickoff' | 'final';
 
 export interface FriendlyEvent {
   kind: FriendlyEventKind;
-  side?: Side;
+  side?: TeamSide;
   /** Segundos desde o apito inicial. */
   t: number;
   assetId?: string;
@@ -19,8 +19,8 @@ export interface FriendlyEvent {
 
 export interface FriendlyState {
   t: number;
-  score: Record<Side, number>;
-  ret: Record<Side, number>;
+  score: Record<TeamSide, number>;
+  ret: Record<TeamSide, number>;
   counterAttack: boolean;
   finished: boolean;
 }
@@ -46,12 +46,12 @@ const minute = (t: number) => `${String(Math.floor(t / 60)).padStart(2, '0')}'`;
  */
 export class FriendlyMatch {
   readonly duration: number;
-  private readonly teams: Record<Side, TeamLive>;
+  private readonly teams: Record<TeamSide, TeamLive>;
   private readonly start: Prices;
   private readonly history: { t: number; prices: Prices }[] = [];
   private state: FriendlyState;
   /** Gols "de jogo" (sem gols contra), com histerese para o placar não oscilar. */
-  private base: Record<Side, number> = { A: 0, B: 0 };
+  private base: Record<TeamSide, number> = { A: 0, B: 0 };
   readonly events: FriendlyEvent[] = [];
 
   constructor(a: Lineup, b: Lineup, startPrices: Prices, opts: { turbo?: boolean } = {}) {
@@ -99,7 +99,7 @@ export class FriendlyMatch {
     const returns = this.returnsAt(merged);
     const fresh: FriendlyEvent[] = [];
 
-    for (const side of ['A', 'B'] as Side[]) {
+    for (const side of ['A', 'B'] as TeamSide[]) {
       const team = this.teams[side];
       const captain = team.lineup.captain;
       for (const p of team.lineup.picks) {
@@ -133,7 +133,7 @@ export class FriendlyMatch {
     // 🧤 Defesa Milagrosa: mercado (média simples dos ativos em campo) cai, mas GK+DEF seguram no zero.
     const all = this.assetIds().map((id) => returns[id]!);
     const market = all.reduce((s, x) => s + x, 0) / all.length;
-    for (const side of ['A', 'B'] as Side[]) {
+    for (const side of ['A', 'B'] as TeamSide[]) {
       const team = this.teams[side];
       const back = team.lineup.picks.filter((p) => p.position === 'GK' || p.position === 'DEF');
       const w = back.reduce((s, p) => s + p.weight, 0);
@@ -148,7 +148,7 @@ export class FriendlyMatch {
     const counterAttack = raw.counterAttack;
     const prevBase = { ...this.base };
     // Histerese: gol sobe na hora, mas só é anulado (VAR) quando o retorno perde um passo inteiro.
-    for (const side of ['A', 'B'] as Side[]) {
+    for (const side of ['A', 'B'] as TeamSide[]) {
       const r = raw.score[side];
       if (r > this.base[side]) this.base[side] = r;
       else if (r <= this.base[side] - 2) this.base[side] -= 1;
@@ -158,7 +158,7 @@ export class FriendlyMatch {
       B: Math.max(0, this.base.B - this.teams.B.ownGoals),
     };
     // Gols e VAR seguem o placar-base; o gol contra já foi narrado no próprio evento.
-    for (const side of ['A', 'B'] as Side[]) {
+    for (const side of ['A', 'B'] as TeamSide[]) {
       const diff = this.base[side] - prevBase[side];
       for (let i = 0; i < diff; i++) {
         fresh.push({
@@ -181,7 +181,7 @@ export class FriendlyMatch {
   }
 
   /** Prancheta do Técnico: MVP, âncora e o mesmo elenco simulado em Casa e Fora. */
-  clipboard(side: Side): { mvp: PickContribution; anchor: PickContribution; homeRet: number; awayRet: number } {
+  clipboard(side: TeamSide): { mvp: PickContribution; anchor: PickContribution; homeRet: number; awayRet: number } {
     const last = this.history[this.history.length - 1]!.prices;
     const returns = this.returnsAt(last);
     const lineup = this.teams[side].lineup;
@@ -201,7 +201,7 @@ export function friendlyScore(
   b: number,
   ownGoalsA = 0,
   ownGoalsB = 0,
-): { score: Record<Side, number>; counterAttack: boolean } {
+): { score: Record<TeamSide, number>; counterAttack: boolean } {
   const goals = (r: number) => Math.max(0, Math.floor(r / FRIENDLY.goalStep + 1e-9));
   let A: number;
   let B: number;

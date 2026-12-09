@@ -9,18 +9,22 @@ import Home from './screens/Home';
 import Squad from './screens/Squad';
 import Demo from './screens/Demo';
 import Friendly from './screens/Friendly';
+import Sponsor from './screens/Sponsor';
+import { I18nProvider, useI18n } from './lib/i18n';
 
-const TABS: { id: Tab; label: string; ico: string }[] = [
-  { id: 'home', label: 'Início', ico: '🏟️' },
-  { id: 'squad', label: 'Elenco', ico: '📋' },
-  { id: 'demo', label: 'Demo', ico: '⚡' },
-  { id: 'friendly', label: 'Amistoso', ico: '⚽' },
+const TABS: { id: Tab; ico: string }[] = [
+  { id: 'home', ico: '🏟️' },
+  { id: 'squad', ico: '📋' },
+  { id: 'demo', ico: '⚡' },
+  { id: 'friendly', ico: '⚽' },
+  { id: 'sponsor', ico: '🤝' },
 ];
 
 function Shell() {
   const { tab, go, toast } = useGame();
+  const { t, lang, setLang } = useI18n();
   const [muted, setMuted] = useState(sound.muted);
-  const Screen = { home: Home, squad: Squad, demo: Demo, friendly: Friendly }[tab];
+  const Screen = { home: Home, squad: Squad, demo: Demo, friendly: Friendly, sponsor: Sponsor }[tab];
   return (
     <>
       <div className="stadium">
@@ -35,10 +39,17 @@ function Shell() {
             <span>Anti<em>-</em>Bet</span>
           </button>
           <span className="chip lime" style={{ fontSize: 10.5 }}>
-            <span className="dot" /> devnet
+            <span className="dot" /> {t.common.devnet}
           </span>
           <div className="spacer" />
-          <button className="icon-btn" aria-label={muted ? 'Ligar som' : 'Desligar som'} onClick={() => setMuted(sound.toggle())}>
+          <div className="lang" role="group" aria-label="Language">
+            {(['pt', 'en'] as const).map((l) => (
+              <button key={l} className={lang === l ? 'on' : ''} onClick={() => (haptic.tap(), setLang(l))}>
+                {l.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <button className="icon-btn" aria-label={muted ? t.common.soundOn : t.common.soundOff} onClick={() => setMuted(sound.toggle())}>
             {muted ? '🔇' : '🔊'}
           </button>
           <WalletMultiButton />
@@ -57,16 +68,16 @@ function Shell() {
         </AnimatePresence>
 
         <footer className="center small muted mt24">
-          Dados de mercado: CoinGecko Analyst API · Cofres: Solana (Anchor) · Feito para o hackathon Long Tail
+          {t.common.footer}
         </footer>
       </div>
 
       <nav className="nav">
-        {TABS.map((t) => (
-          <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => (haptic.tap(), go(t.id))}>
-            {tab === t.id && <motion.span layoutId="pill" className="pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
-            <span className="ico">{t.ico}</span>
-            {t.label}
+        {TABS.map((it) => (
+          <button key={it.id} className={tab === it.id ? 'on' : ''} onClick={() => (haptic.tap(), go(it.id))}>
+            {tab === it.id && <motion.span layoutId="pill" className="pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
+            <span className="ico">{it.ico}</span>
+            {t.nav[it.id]}
           </button>
         ))}
       </nav>
@@ -84,6 +95,7 @@ function Shell() {
 
 export default function App() {
   return (
+    <I18nProvider>
     <ConnectionProvider endpoint={RPC}>
       <WalletProvider wallets={[]} autoConnect>
         <WalletModalProvider>
@@ -93,5 +105,6 @@ export default function App() {
         </WalletModalProvider>
       </WalletProvider>
     </ConnectionProvider>
+    </I18nProvider>
   );
 }

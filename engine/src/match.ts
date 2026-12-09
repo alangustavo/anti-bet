@@ -1,4 +1,4 @@
-import { isMirror, type Lineup } from './lineup.ts';
+import { isMirror, signedReturn, type Lineup } from './lineup.ts';
 import { AWAY_SHIELD, CAPTAIN_MULT, LEAGUE } from './rules.ts';
 
 export type Venue = 'home' | 'away' | 'neutral';
@@ -8,6 +8,8 @@ export type Returns = Record<string, number>;
 export interface PickContribution {
   assetId: string;
   raw: number;
+  /** Retorno na direção escolhida (short inverte). */
+  signed: number;
   /** Retorno após o escudo de visitante. */
   adjusted: number;
   /** Contribuição ao retorno do time, já com o bônus de capitão. */
@@ -18,7 +20,7 @@ export interface TeamPerformance {
   /** Retorno ponderado do time (fração). */
   ret: number;
   picks: PickContribution[];
-  /** Mandante com os 4 atacantes no verde ganha +1 Gol de Pressão. */
+  /** Mandante com os 4 atacantes no verde (na direção escolhida) ganha +1 Gol de Pressão. */
   pressureGoal: boolean;
 }
 
@@ -28,15 +30,17 @@ export function teamPerformance(lineup: Lineup, returns: Returns, venue: Venue):
   const picks: PickContribution[] = lineup.picks.map((p) => {
     const raw = returns[p.assetId];
     if (raw === undefined || !Number.isFinite(raw)) throw new Error(`Sem retorno para ${p.assetId}`);
-    const shielded = venue === 'away' && (p.position === 'GK' || p.position === 'DEF') && raw < 0;
-    const adjusted = shielded ? raw * AWAY_SHIELD : raw;
+    const signed = signedReturn(p, raw);
+    // Escudo de visitante: corta pela metade a perda na direção escolhida (vale para long e short).
+    const shielded = venue === 'away' && (p.position === 'GK' || p.position === 'DEF') && signed < 0;
+    const adjusted = shielded ? signed * AWAY_SHIELD : signed;
     // Capitão: o multiplicador entra como bônus sobre a contribuição, sem renormalizar os pesos.
     const factor = p.assetId === lineup.captain ? mult : 1;
-    return { assetId: p.assetId, raw, adjusted, contribution: p.weight * adjusted * factor };
+    return { assetId: p.assetId, raw, signed, adjusted, contribution: p.weight * adjusted * factor };
   });
   const ret = picks.reduce((s, p) => s + p.contribution, 0);
   const fwds = lineup.picks.filter((p) => p.position === 'FWD');
-  const pressureGoal = venue === 'home' && fwds.length > 0 && fwds.every((p) => (returns[p.assetId] ?? 0) > 0);
+  const pressureGoal = venue === 'home' && fwds.length > 0 && fwds.every((p) => signedReturn(p, returns[p.assetId] ?? 0) > 0);
   return { ret, picks, pressureGoal };
 }
 

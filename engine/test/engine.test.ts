@@ -132,3 +132,59 @@ test('precificação fica entre C$ 5 e C$ 50 e respeita tamanho', () => {
   assert.ok(p[0]!.price > p[1]!.price);
   assert.ok(p.every((x) => x.price >= 5 && x.price <= 50));
 });
+
+test('short inverte o retorno, inclusive do capitão', () => {
+  const l = team('a');
+  l.picks.find((p) => p.assetId === 'f1')!.side = 'short';
+  const r = { ...flat(IDS, 0), f1: -0.04 }; // f1 caiu 4%: bom para quem está short
+  const perf = teamPerformance(l, r, 'neutral');
+  assert.ok(Math.abs(perf.ret - 0.1 * 0.04 * 2) < 1e-12);
+  assert.equal(perf.picks.find((p) => p.assetId === 'f1')!.signed, 0.04);
+});
+
+test('escudo de visitante vale para a perda do short', () => {
+  const l = team('a');
+  l.picks.find((p) => p.assetId === 'd1')!.side = 'short';
+  const r = { ...flat(IDS, 0), d1: 0.1 }; // d1 subiu: short perde 10%, escudo corta para 5%
+  assert.ok(Math.abs(teamPerformance(l, r, 'away').ret - -0.005) < 1e-12);
+});
+
+test('mesmo time com direção diferente não é Empate Espelho', () => {
+  const a = team('a');
+  const b = team('b');
+  b.picks.find((p) => p.assetId === 'm1')!.side = 'short';
+  assert.ok(!isMirror(a, b));
+});
+
+test('Gol de Pressão conta atacantes na direção escolhida', () => {
+  const home = team('h');
+  home.picks.filter((p) => p.position === 'FWD').forEach((p) => (p.side = 'short'));
+  const away = team('a', 'f1', 'x');
+  const r = { ...flat(IDS, -0.001), ...flat(IDS.map((i) => 'x' + i), 0) };
+  assert.ok(playLeagueMatch(home, away, r).home.pressureGoal);
+});
+
+test('amistoso: atacante short que dispara vira gol contra', () => {
+  const a = team('a');
+  a.picks.find((p) => p.assetId === 'f2')!.side = 'short';
+  const b = team('b', 'f1', 'x');
+  const start = { ...flat(IDS, 100), ...flat(IDS.map((i) => 'x' + i), 100) };
+  const m = new FriendlyMatch(a, b, start, { turbo: true });
+  const ev = m.tick(15, { f2: 102 }); // subiu 2%: contra o short
+  assert.ok(ev.some((e) => e.kind === 'own_goal' && e.side === 'A' && e.assetId === 'f2'));
+});
+
+test('bots às vezes ficam short e seguem válidos', () => {
+  const prices = Object.fromEntries(pool.map((a) => [a.id, a.price]));
+  const all = Array.from({ length: 40 }, (_, i) => botLineup(`bot${i}`, pool, 'D', 'ls'));
+  assert.ok(all.some((l) => l.picks.some((p) => p.side === 'short')));
+  assert.ok(all.every((l) => l.picks.find((p) => p.position === 'GK')!.side === 'long'));
+  assert.ok(all.every((l) => validateLineup(l, 'D', prices).length === 0));
+});
+
+test('validação devolve códigos traduzíveis', () => {
+  const bad = team('a');
+  bad.picks[0]!.weight = 0.25;
+  const codes = validateLineup(bad).map((e) => e.code);
+  assert.ok(codes.includes('weight') && codes.includes('sum'));
+});

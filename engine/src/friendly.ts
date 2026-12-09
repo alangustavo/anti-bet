@@ -1,4 +1,4 @@
-import type { Lineup } from './lineup.ts';
+import { signedReturn, type Lineup } from './lineup.ts';
 import { mvpAndAnchor, teamPerformance, type PickContribution, type Returns } from './match.ts';
 import { FRIENDLY } from './rules.ts';
 
@@ -11,6 +11,9 @@ export interface FriendlyEvent {
   /** Segundos desde o apito inicial. */
   t: number;
   assetId?: string;
+  /** Valores do evento (retornos em fração) para a interface narrar em qualquer idioma. */
+  data?: Record<string, number | boolean>;
+  /** Narração pronta em português. */
   text: string;
 }
 
@@ -100,22 +103,24 @@ export class FriendlyMatch {
       const team = this.teams[side];
       const captain = team.lineup.captain;
       for (const p of team.lineup.picks) {
-        // ⚡ Golaço de Arrancada: atacante ou capitão sobe +0,60% sobre a mínima dos últimos 3 min.
+        // Golaço de Arrancada: atacante ou capitão ganha +0,60% em até 3 min, na direção escolhida
+        // (long: sobe a partir da mínima; short: cai a partir da máxima).
         if ((p.position === 'FWD' || p.assetId === captain) && !team.sprinted.has(p.assetId)) {
-          const windowMin = Math.min(
-            ...this.history.filter((h) => h.t >= t - FRIENDLY.sprintWindowSec).map((h) => h.prices[p.assetId]!),
-          );
-          if (merged[p.assetId]! / windowMin - 1 >= FRIENDLY.sprintRise) {
+          const now = merged[p.assetId]!;
+          const window = this.history.filter((h) => h.t >= t - FRIENDLY.sprintWindowSec).map((h) => h.prices[p.assetId]!);
+          const gain = signedReturn(p, 1) > 0 ? now / Math.min(...window) - 1 : 1 - now / Math.max(...window);
+          if (gain >= FRIENDLY.sprintRise) {
             team.sprinted.add(p.assetId);
             team.bonus += FRIENDLY.sprintBonus;
-            fresh.push({ kind: 'sprint', side, t, assetId: p.assetId, text: `${minute(t)} Golaço de Arrancada! ${p.assetId} dispara em 3 minutos.` });
+            fresh.push({ kind: 'sprint', side, t, assetId: p.assetId, data: { gain, short: signedReturn(p, 1) < 0 }, text: `${minute(t)} Golaço de Arrancada! ${p.assetId} dispara em 3 minutos.` });
           }
         }
-        // 🤦 Gol Contra: atacante da cauda longa cai -1,20% no jogo.
-        if (p.position === 'FWD' && !team.ownGoaled.has(p.assetId) && returns[p.assetId]! <= FRIENDLY.ownGoalDrop) {
+        // Gol Contra: atacante perde 1,20% no jogo, na direção escolhida.
+        const signed = signedReturn(p, returns[p.assetId]!);
+        if (p.position === 'FWD' && !team.ownGoaled.has(p.assetId) && signed <= FRIENDLY.ownGoalDrop) {
           team.ownGoaled.add(p.assetId);
           team.ownGoals++;
-          fresh.push({ kind: 'own_goal', side, t, assetId: p.assetId, text: `${minute(t)} Gol contra! ${p.assetId} desaba ${fmtPct(returns[p.assetId]!)}.` });
+          fresh.push({ kind: 'own_goal', side, t, assetId: p.assetId, data: { ret: signed, short: signed !== returns[p.assetId] }, text: `${minute(t)} Gol contra! ${p.assetId} vai contra o técnico: ${fmtPct(signed)}.` });
         }
       }
     }
@@ -132,10 +137,10 @@ export class FriendlyMatch {
       const team = this.teams[side];
       const back = team.lineup.picks.filter((p) => p.position === 'GK' || p.position === 'DEF');
       const w = back.reduce((s, p) => s + p.weight, 0);
-      const backRet = back.reduce((s, p) => s + p.weight * returns[p.assetId]!, 0) / w;
+      const backRet = back.reduce((s, p) => s + p.weight * signedReturn(p, returns[p.assetId]!), 0) / w;
       if (market < 0 && backRet >= 0 && t - team.lastSaveT >= FRIENDLY.sprintWindowSec) {
         team.lastSaveT = t;
-        fresh.push({ kind: 'save', side, t, text: `${minute(t)} Defesa milagrosa! Mercado em ${fmtPct(market)}, mas a defesa segura ${fmtPct(backRet)}.` });
+        fresh.push({ kind: 'save', side, t, data: { market, back: backRet }, text: `${minute(t)} Defesa milagrosa! Mercado em ${fmtPct(market)}, mas a defesa segura ${fmtPct(backRet)}.` });
       }
     }
 
@@ -160,15 +165,16 @@ export class FriendlyMatch {
           kind: 'goal',
           side,
           t,
+          data: { ret: ret[side], counter: counterAttack },
           text: `${minute(t)} GOL do time ${side}! ${counterAttack ? 'No contra-ataque, ' : ''}retorno ${fmtPct(ret[side])}.`,
         });
       }
-      if (diff < 0) fresh.push({ kind: 'var', side, t, text: `${minute(t)} VAR anula: o time ${side} devolveu o retorno (${fmtPct(ret[side])}).` });
+      if (diff < 0) fresh.push({ kind: 'var', side, t, data: { ret: ret[side] }, text: `${minute(t)} VAR anula: o time ${side} devolveu o retorno (${fmtPct(ret[side])}).` });
     }
 
     this.state = { t, score, ret, counterAttack, finished: t >= this.duration };
     if (this.state.finished) {
-      fresh.push({ kind: 'final', t, text: `${minute(t)} Fim de jogo: A ${score.A} x ${score.B} B.` });
+      fresh.push({ kind: 'final', t, data: { a: score.A, b: score.B }, text: `${minute(t)} Fim de jogo: A ${score.A} x ${score.B} B.` });
     }
     this.events.push(...fresh);
     return fresh;

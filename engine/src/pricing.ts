@@ -74,12 +74,19 @@ export function riskProfile(volatility: number): RiskProfile {
   return 'Artilheiro Explosivo';
 }
 
+export type VolumeLiquidityLevel = 'thin' | 'healthy' | 'hot' | 'extreme';
+export type ScoutTip = 'chasing_top' | 'falling_knife' | 'defensive' | 'explosive' | 'diversify';
+
 export interface ScoutCard {
   id: string;
   price: number;
   risk: RiskProfile;
   volumeLiquidity: number;
+  /** Código do nível de giro (para traduzir). */
+  vlLevel: VolumeLiquidityLevel;
   volumeLiquidityText: string;
+  /** Código da dica educativa (para traduzir). */
+  tipKey: ScoutTip;
   tip: string;
 }
 
@@ -88,17 +95,28 @@ export function scoutCard(a: MarketInput, price: number): ScoutCard {
   const vl = volumeLiquidity(a);
   const risk = riskProfile(a.volatility);
   let volumeLiquidityText: string;
+  const vlLevel: VolumeLiquidityLevel = vl < 0.05 ? 'thin' : vl < 0.5 ? 'healthy' : vl < 2 ? 'hot' : 'extreme';
   if (vl < 0.05) volumeLiquidityText = 'Pouco negociado para o tamanho: preço estável, mas pode ser difícil sair rápido.';
   else if (vl < 0.5) volumeLiquidityText = 'Giro saudável: há compradores e vendedores suficientes para o tamanho do ativo.';
   else if (vl < 2) volumeLiquidityText = 'Muito negociado hoje: atenção do mercado, movimentos podem ser rápidos.';
   else volumeLiquidityText = 'Giro extremo: o volume do dia supera a liquidez várias vezes. Sinal de euforia ou especulação.';
 
   let tip: string;
+  const tipKey: ScoutTip =
+    a.change24h > 0.15
+      ? 'chasing_top'
+      : a.change24h < -0.15
+        ? 'falling_knife'
+        : risk === 'Defensivo'
+          ? 'defensive'
+          : risk === 'Artilheiro Explosivo'
+            ? 'explosive'
+            : 'diversify';
   if (a.change24h > 0.15) tip = 'Subiu muito em 24h: quem chega tarde no hype costuma pagar o topo.';
   else if (a.change24h < -0.15) tip = 'Caiu forte em 24h: queda não é barganha automática, veja se a liquidez continua lá.';
   else if (risk === 'Defensivo') tip = 'Ativo defensivo protege o time em dias ruins, mas raramente decide o jogo.';
   else if (risk === 'Artilheiro Explosivo') tip = 'Alta volatilidade funciona nos dois sentidos: pode fazer 3 gols ou um gol contra.';
   else tip = 'Diversificar entre perfis de risco reduz a chance de um único ativo afundar o time.';
 
-  return { id: a.id, price, risk, volumeLiquidity: vl, volumeLiquidityText, tip };
+  return { id: a.id, price, risk, volumeLiquidity: vl, vlLevel, volumeLiquidityText, tipKey, tip };
 }

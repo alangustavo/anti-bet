@@ -84,7 +84,14 @@ export function botLineup(clubId: string, pool: PoolAsset[], division: DivisionI
   });
 
   const weights = randomWeights(chosen.length, rand);
-  const picks: Pick[] = chosen.map((a, i) => ({ assetId: a.id, position: a.position, weight: weights[i]! }));
+  // Bots também apostam na queda: mais comum entre atacantes (voláteis), raro na defesa, nunca no gol.
+  const shortOdds: Record<Position, number> = { GK: 0, DEF: 0.05, MID: 0.15, FWD: 0.25 };
+  const picks: Pick[] = chosen.map((a, i) => ({
+    assetId: a.id,
+    position: a.position,
+    weight: weights[i]!,
+    side: rand() < shortOdds[a.position] ? 'short' : 'long',
+  }));
   const attackers = picks.filter((p) => p.position === 'FWD' || p.position === 'MID');
   const captain = attackers[Math.floor(rand() * attackers.length)]!.assetId;
   return { clubId, picks, captain };

@@ -12,7 +12,9 @@ const API = import.meta.env.VITE_API ?? '/api';
 
 export async function cg<T>(ep: string, params: Record<string, string> = {}): Promise<T> {
   const q = new URLSearchParams({ ep, ...params });
-  const r = await fetch(`${API}/cg.php?${q}`);
+  // Timeout + 1 nova tentativa: uma requisição pendurada não pode travar a temporada inteira.
+  const get = () => fetch(`${API}/cg.php?${q}`, { signal: AbortSignal.timeout(20_000) });
+  const r = await get().catch(get);
   if (!r.ok) throw new Error(`CoinGecko (${ep}) respondeu ${r.status}`);
   return r.json() as Promise<T>;
 }

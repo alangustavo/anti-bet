@@ -334,7 +334,16 @@ function Settlement({ rank }: { rank: number }) {
   const { connection } = useConnection();
   const { t } = useI18n();
   const walletPayer = useWalletPayer();
-  const sponsor = useMemo(() => sponsorPayer(), []);
+  const [sponsor, setSponsor] = useState<Payer | null>(null);
+  useEffect(() => {
+    let alive = true;
+    sponsorPayer()
+      .then((p) => alive && setSponsor(p))
+      .catch(() => alive && setSponsor(null));
+    return () => {
+      alive = false;
+    };
+  }, []);
   const payer = walletPayer ?? sponsor;
   const [state, setState] = useState<'idle' | 'running' | 'done' | 'error'>('idle');
   const [sigs, setSigs] = useState<Partial<Record<SettlementStep['key'], string>>>({});

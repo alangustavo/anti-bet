@@ -78,21 +78,42 @@ export const ixWithdraw = (owner: PublicKey, division: PublicKey) =>
 export interface Payer {
   publicKey: PublicKey;
   label: string;
+  /** Bots com chave no servidor (patrocinadora). Sem isso, os bots são chaves efêmeras do navegador. */
+  bots?: PublicKey[];
   send(conn: Connection, tx: Transaction, extraSigners: Keypair[]): Promise<string>;
 }
 
-export function sponsorPayer(): Payer | null {
-  const raw = import.meta.env.VITE_DEMO_SPONSOR as string | undefined;
-  if (!raw) return null;
-  const kp = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw) as number[]));
+const API = import.meta.env.VITE_API ?? '/api';
+const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+/**
+ * Patrocinadora da demo: a chave fica só no servidor (proxy/demo.php). O navegador monta a
+ * transação e o servidor assina, se ela passar na lista fechada de instruções permitidas.
+ */
+export async function sponsorPayer(): Promise<Payer | null> {
+  const r = await fetch(`${API}/demo.php?op=info`);
+  if (!r.ok) return null;
+  const info = (await r.json()) as { sponsor: string; bots: string[] };
+  const publicKey = new PublicKey(b64(info.sponsor));
   return {
-    publicKey: kp.publicKey,
-    label: 'Patrocinadora da demo (devnet)',
+    publicKey,
+    label: 'demo-sponsor',
+    bots: info.bots.map((k) => new PublicKey(b64(k))),
     async send(conn, tx, extra) {
       const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash('confirmed');
       tx.recentBlockhash = blockhash;
-      tx.feePayer = kp.publicKey;
-      tx.sign(kp, ...extra);
+      tx.feePayer = publicKey;
+      if (extra.length) tx.partialSign(...extra);
+      const message = Buffer.from(tx.serializeMessage()).toString('base64');
+      const res = await fetch(`${API}/demo.php?op=sign`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message }),
+      });
+      const body = (await res.json()) as { signatures?: { pubkey: string; signature: string }[]; error?: string };
+      if (!res.ok || !body.signatures) throw new Error(body.error ?? `Assinatura recusada (${res.status})`);
+      for (const s of body.signatures) tx.addSignature(new PublicKey(b64(s.pubkey)), Buffer.from(b64(s.signature)));
+      // serialize() confere todas as assinaturas antes de enviar.
       const sig = await conn.sendRawTransaction(tx.serialize());
       await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
       return sig;
@@ -138,12 +159,15 @@ export async function runSeasonSettlement(
   const division = divisionPda(leagueId);
 
   // Top 3 on-chain: o usuário ocupa sua posição real se terminou no G-3; o resto são bots.
-  const bots = [Keypair.generate(), Keypair.generate(), Keypair.generate()];
+  // Bots: com a patrocinadora, as chaves ficam no servidor; com a carteira do usuário, são efêmeras.
+  const local = payer.bots ? [] : [Keypair.generate(), Keypair.generate(), Keypair.generate()];
+  const botKeys = payer.bots ?? local.map((k) => k.publicKey);
   const winners: PublicKey[] = [];
   let b = 0;
-  for (let pos = 1; pos <= 3; pos++) winners.push(pos === userRank ? payer.publicKey : bots[b++]!.publicKey);
-  const usedBots = bots.slice(0, b);
-  const owners = [payer.publicKey, ...usedBots.map((k) => k.publicKey)];
+  for (let pos = 1; pos <= 3; pos++) winners.push(pos === userRank ? payer.publicKey : botKeys[b++]!);
+  const usedBots = botKeys.slice(0, b);
+  const usedLocal = local.slice(0, b);
+  const owners = [payer.publicKey, ...usedBots];
 
   // Yield simulado de uma fonte tipo JitoSOL (~7% a.a.) sobre o principal total, pelos 38 dias.
   const apy = opts.apy ?? 0.07;
@@ -170,9 +194,9 @@ export async function runSeasonSettlement(
   owners.forEach((o) => tx3.add(ixWithdraw(o, division)));
   usedBots.forEach((k, i) => {
     const back = Number(principal) + prizes[i + 1]! + (playerInfos[i + 1]?.lamports ?? rent);
-    tx3.add(SystemProgram.transfer({ fromPubkey: k.publicKey, toPubkey: payer.publicKey, lamports: back }));
+    tx3.add(SystemProgram.transfer({ fromPubkey: k, toPubkey: payer.publicKey, lamports: back }));
   });
-  const s3 = await payer.send(conn, tx3, usedBots);
+  const s3 = await payer.send(conn, tx3, usedLocal);
   onStep('withdraw', s3);
 
   const y = Number(yieldLamports);

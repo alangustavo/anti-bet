@@ -5,7 +5,7 @@ import { useGame } from '../lib/store';
 import { useI18n } from '../lib/i18n';
 import type { Asset } from '../lib/market';
 import { fmtPct, fmtUsd, setWeight, sideCount, swapAsset, toggleSide } from '../lib/squad';
-import { Sheet, Sparkline } from '../components/ui';
+import { CgCredit, Sheet, Sparkline } from '../components/ui';
 import { haptic, ping } from '../lib/fx';
 
 const SLOTS: Record<Position, { y: number; xs: number[] }> = {
@@ -363,6 +363,7 @@ function MarketList({
           );
         })}
       </motion.div>
+      <CgCredit />
     </div>
   );
 }

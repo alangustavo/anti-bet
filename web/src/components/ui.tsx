@@ -196,3 +196,16 @@ export const rise = {
   hidden: { opacity: 0, y: 18 },
   show: { opacity: 1, y: 0, transition: { type: 'spring' as const, stiffness: 260, damping: 24 } },
 };
+
+/** Atribuição exigida pelo guia da CoinGecko: texto com link, perto dos dados exibidos. */
+export const CG_URL = 'https://www.coingecko.com?utm_source=antibet&utm_medium=referral';
+export function CgCredit({ className = 'mt8' }: { className?: string }) {
+  return (
+    <div className={`cg-credit small muted ${className}`}>
+      Data provided by{' '}
+      <a href={CG_URL} target="_blank" rel="noopener noreferrer">
+        CoinGecko
+      </a>
+    </div>
+  );
+}

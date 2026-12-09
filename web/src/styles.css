@@ -1716,3 +1716,19 @@ input[type='range'] {
   border-color: var(--lime);
   color: #06110c;
 }
+
+/* Atribuição CoinGecko (guia de marca: visível, perto dos dados) */
+.cg-credit { text-align: right; font-size: 11px; letter-spacing: .02em; }
+.cg-credit a { color: var(--ice); text-decoration: underline; text-underline-offset: 2px; }
+.ticker + .cg-credit { margin: 4px 16px 0; }
+
+/* Escudo fora do placar (lista de técnicos, dossiê): mesmo centramento do placar. */
+.crest {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  color: #06110c;
+  line-height: 1;
+}

@@ -8,7 +8,7 @@ import { buildSeason, NotEnoughDays, type SeasonData } from '../lib/season';
 import { CLUB_COLORS, fmtPct, USER_CLUB } from '../lib/squad';
 import { useI18n } from '../lib/i18n';
 import { explorer, runSeasonSettlement, sol, sponsorPayer, type Payer, type SettlementResult, type SettlementStep } from '../lib/solana';
-import { CountUp, Scoreboard } from '../components/ui';
+import { CgCredit, CountUp, Scoreboard } from '../components/ui';
 import { championship, crowd, goalBurst, haptic, ping, whistle } from '../lib/fx';
 
 type Phase = 'intro' | 'loading' | 'playing' | 'final';
@@ -218,6 +218,7 @@ function SeasonHeader({ season, round }: { season: SeasonData; round: number }) 
         <motion.div animate={{ width: `${(round / total) * 100}%` }} transition={{ ease: 'linear', duration: 0.3 }} />
       </div>
       <div className="small muted mt8">{t.demo.meta(season.assets)}</div>
+      <CgCredit />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { useConnection } from '@solana/wallet-adapter-react';
 import { DIVISIONS, type DivisionId } from '@engine';
 import { useGame } from '../lib/store';
 import { explorer, sol, worldCupBalance, WORLD_CUP } from '../lib/solana';
-import { AnimatedNumber, rise, stagger } from '../components/ui';
+import { AnimatedNumber, CgCredit, rise, stagger } from '../components/ui';
 import { fmtPct, fmtUsd } from '../lib/squad';
 import { haptic } from '../lib/fx';
 import { Trophy } from '../components/Trophy';
@@ -113,6 +113,7 @@ export default function Home() {
   return (
     <motion.div variants={stagger} initial="hidden" animate="show">
       <Ticker />
+      <CgCredit className="" />
       <motion.section variants={rise} className="hero">
         <div className="eyebrow">{t.home.eyebrow}</div>
         <h1 className="mt8">

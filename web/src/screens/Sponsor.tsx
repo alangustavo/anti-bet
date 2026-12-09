@@ -22,7 +22,7 @@ import { ALL_COACHES, fmtPct, leagueOf, toPool, USER_CLUB } from '../lib/squad';
 import { buildSeason } from '../lib/season';
 import { loadCategories, type Category } from '../lib/categories';
 import { intradaySeries, pool, type Asset } from '../lib/market';
-import { Crest, rise, Sheet, Sparkline, stagger } from '../components/ui';
+import { CgCredit, Crest, rise, Sheet, Sparkline, stagger } from '../components/ui';
 import { championship, haptic, ping, whistle } from '../lib/fx';
 
 /** Valores de protótipo (USD). */
@@ -342,7 +342,10 @@ function DossierSheet({
           {clubId === USER_CLUB && <div className="tip mt12"><span>👀</span><span>{t.sponsor.ownDossier}</span></div>}
           <div className="mt16">
             {unlocked ? (
-              <DossierBody clubId={clubId} dossier={d} today={today[clubId]} cats={cats} />
+              <>
+                <DossierBody clubId={clubId} dossier={d} today={today[clubId]} cats={cats} />
+                <CgCredit />
+              </>
             ) : (
               <Locked
                 title={`${t.sponsor.contractTitle} · ${usd(COACH_PRICE)} ${t.sponsor.perSeason}`}
@@ -577,6 +580,7 @@ function LeagueTab({ today, cats, sponsor }: { today: Record<string, Lineup>; ca
           />
         )}
       </div>
+      <CgCredit />
     </div>
   );
 }
@@ -693,6 +697,7 @@ function CupTab({ dossiers, today }: { dossiers: Record<string, Dossier>; today:
     const stages: CupStage[] = ['qf', 'sf', 'final'];
     return (
       <div className="stack">
+        <CgCredit className="" />
         <div className="card bracket">
           {stages.map((st, i) =>
             stage >= i ? (

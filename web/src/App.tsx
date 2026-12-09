@@ -11,6 +11,7 @@ import Demo from './screens/Demo';
 import Friendly from './screens/Friendly';
 import Sponsor from './screens/Sponsor';
 import { I18nProvider, useI18n } from './lib/i18n';
+import { CG_URL } from './components/ui';
 
 const TABS: { id: Tab; ico: string }[] = [
   { id: 'home', ico: '🏟️' },
@@ -68,6 +69,11 @@ function Shell() {
         </AnimatePresence>
 
         <footer className="center small muted mt24">
+          Powered by{' '}
+          <a href={CG_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ice)' }}>
+            CoinGecko API
+          </a>
+          {' · '}
           {t.common.footer}
         </footer>
       </div>

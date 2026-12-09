@@ -5,7 +5,7 @@ import { useGame } from '../lib/store';
 import { intradaySeries, livePrices, pool } from '../lib/market';
 import { BOT_IDS, fmtPct, toPool, USER_CLUB } from '../lib/squad';
 import { useI18n } from '../lib/i18n';
-import { Scoreboard } from '../components/ui';
+import { CgCredit, Scoreboard } from '../components/ui';
 import { crowd, goalBurst, haptic, ping, whistle } from '../lib/fx';
 
 type Mode = 'replay' | 'live';
@@ -235,6 +235,7 @@ export default function Friendly() {
           </div>
         )}
 
+        {(phase === 'playing' || phase === 'done') && <CgCredit />}
         {phase === 'done' && match.current && <Clipboard m={match.current} onAgain={() => setPhase('setup')} />}
       </div>
     </div>

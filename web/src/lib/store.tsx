@@ -4,7 +4,12 @@ import type { SeasonData } from './season';
 import { loadUniverse, type Asset } from './market';
 import { autoLineup, loadLineup, saveLineup } from './squad';
 
-export type Tab = 'home' | 'squad' | 'demo' | 'friendly' | 'sponsor';
+export type Tab = 'home' | 'squad' | 'demo' | 'friendly' | 'sponsor' | 'faq';
+const TAB_IDS: Tab[] = ['home', 'squad', 'demo', 'friendly', 'sponsor', 'faq'];
+const tabFromHash = (): Tab => {
+  const h = typeof location === 'undefined' ? '' : location.hash.slice(1);
+  return (TAB_IDS as string[]).includes(h) ? (h as Tab) : 'home';
+};
 
 /** Última temporada do Modo Demo: vira o histórico dos técnicos na tela de patrocínio. */
 export type SeasonRecord = SeasonData;
@@ -32,7 +37,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [lineup, setLineupState] = useState<Lineup | null>(null);
-  const [tab, setTab] = useState<Tab>('home');
+  const [tab, setTab] = useState<Tab>(tabFromHash);
   const [toast, setToast] = useState<string | null>(null);
   const [lastSeason, setLastSeason] = useState<SeasonRecord | null>(null);
 
@@ -68,6 +73,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const go = useCallback((t: Tab) => {
     setTab(t);
+    history.replaceState(null, '', t === 'home' ? location.pathname + location.search : `#${t}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 

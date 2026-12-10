@@ -1,0 +1,289 @@
+// Como funciona + FAQ: calendário de 2027 marcado, regras da rodada, temporada, Mundial,
+// ligas patrocinadas, de onde vem o rendimento e o que é real ou simulado hoje.
+import { motion } from 'motion/react';
+import { DIVISIONS, SEASON, seasonCalendar, SPONSORED, WORLD_CUP_RULES } from '@engine';
+import { useI18n, type Lang } from '../lib/i18n';
+import { useGame } from '../lib/store';
+import { CgCredit, rise, stagger } from '../components/ui';
+
+const YEAR = 2027;
+const cal = seasonCalendar(YEAR);
+const fmt = (d: Date, lang: Lang) => d.toLocaleDateString(lang === 'pt' ? 'pt-BR' : 'en-GB', { day: '2-digit', month: 'short', timeZone: 'UTC' });
+
+// Exemplo de rendimento para o FAQ (taxa ilustrativa de um empréstimo de USDC).
+const APY = 0.05;
+const DEPOSIT = 50;
+const perPlayer = DEPOSIT * APY * (SEASON.rounds / 365);
+const pool = perPlayer * SEASON.clubs;
+const money = (v: number, sep: string) => (Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', sep));
+const usd = (v: number) => `US$ ${money(v, ',')}`;
+const usdEn = (v: number) => `US$${money(v, '.')}`;
+
+interface QA {
+  q: string;
+  a: string[];
+}
+
+const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitle: string; calNote: string; now: string; season: (n: number) => string; lock: string; last: string; settle: string; wc: string; wcStages: Record<string, string>; wcPrizes: string; entryOpen: string; faqTitle: string; faq: QA[]; back: string }> = {
+  pt: {
+    eyebrow: 'Como funciona',
+    title: 'O modelo do Anti-Bet',
+    lead: 'Você trava uma poupança, escala um time de criptos e disputa só o rendimento. O principal volta inteiro no fim.',
+    calTitle: `Calendário ${YEAR}`,
+    calNote: `5 temporadas de ${SEASON.clubs} times e ${SEASON.rounds} rodadas diárias, travando no dia ${SEASON.lockDay}. No lugar da 6ª temporada, o Mundial.`,
+    now: 'Hoje: pré-temporada (hackathon, Solana devnet)',
+    season: (n) => `Temporada ${n}`,
+    lock: 'Trava e 1ª rodada',
+    last: 'Última rodada',
+    settle: 'Liquidação e saque',
+    wc: 'Mundial',
+    wcStages: { r32: '16-avos', r16: 'Oitavas', qf: 'Quartas', sf: 'Semifinal', final: 'Final' },
+    wcPrizes: 'Prêmios do Mundial',
+    entryOpen: 'Cofres de entrada abertos no devnet',
+    faqTitle: 'Perguntas frequentes',
+    back: '← Voltar ao início',
+    faq: [
+      {
+        q: 'Como funciona uma rodada?',
+        a: [
+          'Toda rodada fecha às 00:00 UTC, no mesmo instante em que fecha a vela diária da CoinGecko.',
+          'Você pode mexer na escalação a qualquer hora do dia (até 3 trocas por rodada). O que estiver salvo às 00:00 UTC é travado e joga a rodada que começa ali: salvou às 23:59, joga amanhã; salvou às 00:01, joga depois de amanhã.',
+          'A trava é às cegas: grava-se só o hash da escalação, revelada depois, para ninguém copiar o time do rival.',
+          'O placar compara o retorno ponderado dos dois times no dia: cada +1,0% de vantagem é um gol; diferença de até 0,15 p.p. é empate.',
+        ],
+      },
+      {
+        q: 'Como é a temporada?',
+        a: [
+          `${SEASON.clubs} times em turno e returno: ${SEASON.rounds} rodadas, uma por dia. O principal fica travado na janela de ~${SEASON.lockDays} dias da temporada.`,
+          `Divisões são faixas de poupança: Série D a partir de US$ ${DIVISIONS.D.minLockedUsd}, C de US$ ${DIVISIONS.C.minLockedUsd}, B de US$ ${DIVISIONS.B.minLockedUsd} e A de US$ ${DIVISIONS.A.minLockedUsd}.`,
+          `Sobem os ${SEASON.promoted} primeiros (se tiverem o saldo da divisão de cima) e caem os ${SEASON.relegated} últimos. Subir de liga é poupar mais: esse é o hábito que queremos criar.`,
+          'Depois da liquidação, você saca 100% do principal ou deixa o dinheiro seguir para a próxima temporada.',
+        ],
+      },
+      {
+        q: 'Posso perder meu dinheiro?',
+        a: [
+          'O jogo nunca usa o seu principal: o contrato só divide o rendimento, e todos, inclusive o último colocado, sacam 100% do que depositaram.',
+          'Isso não é risco zero: o principal fica aplicado num protocolo de empréstimo (veja abaixo), que tem risco próprio de contrato inteligente. Vamos sempre dizer qual protocolo é usado e por quê.',
+        ],
+      },
+      {
+        q: 'De onde vem o rendimento?',
+        a: [
+          'Os depósitos serão em dólar digital (USDC), não em SOL: é uma poupança, e o principal não deve subir e descer com o preço de uma moeda.',
+          'Enquanto a temporada roda, o cofre empresta esse USDC num protocolo de empréstimo da Solana (no estilo Kamino ou marginfi). Quem toma emprestado paga juros.',
+          'Na liquidação, o cofre resgata tudo, devolve 100% do principal e divide só os juros: 40% / 22% / 13% para o pódio, 20% para o cofre do Mundial e 5% para a plataforma.',
+          'Alternativa para a narrativa RWA: títulos do Tesouro dos EUA tokenizados, com rendimento mais estável (por volta de 4–5% ao ano).',
+          'A taxa de empréstimo varia com o mercado. Hoje, no devnet, o rendimento é simulado (cerca de 7% ao ano, pela instrução accrue_yield).',
+        ],
+      },
+      {
+        q: 'Quanto isso rende, na prática?',
+        a: [
+          `Com ${usd(DEPOSIT)} a ${APY * 100}% ao ano, uma temporada de ${SEASON.rounds} dias rende cerca de ${usd(perPlayer)} por pessoa.`,
+          `O prêmio fica interessante porque soma os juros de todos: numa liga de ${SEASON.clubs} pessoas com ${usd(DEPOSIT)} cada, são cerca de ${usd(pool)} por temporada, e o campeão leva 40%. Nas divisões de cima, com depósitos maiores, o prêmio cresce junto.`,
+          'Por cima disso entram os prêmios das ligas patrocinadas e do Mundial, pagos por investidores e não pelos jogadores.',
+        ],
+      },
+      {
+        q: 'Como me classifico para o Mundial?',
+        a: [
+          `O Mundial acontece no fim do ano, no lugar de uma 6ª temporada: os ${WORLD_CUP_RULES.qualifiers} melhores do ano, em mata-mata direto, com uma semana (${WORLD_CUP_RULES.tieDays} rodadas) por fase.`,
+          'Nota de cada temporada = aproveitamento (pontos ÷ máximo possível) × peso da divisão (D 1,0 · C 1,25 · B 1,5 · A 2,0).',
+          `Nota do ano = soma das ${WORLD_CUP_RULES.bestSeasons} melhores temporadas (de 5). Quem jogou uma única temporada soma no máximo uma parcela; quem jogou o ano inteiro soma quatro. Descartar a pior dá margem para um tropeço.`,
+          `É preciso ter jogado pelo menos ${WORLD_CUP_RULES.minSeasons} temporadas. Desempate: menor oscilação dos pontos por rodada (o mais consistente).`,
+          'O prêmio vem do cofre do Mundial, alimentado por 20% dos juros de todas as ligas e 10% dos prêmios patrocinados.',
+        ],
+      },
+      {
+        q: 'O que são as ligas patrocinadas?',
+        a: [
+          'Um investidor cria a liga: escolhe as moedas (geral ou por narrativa, como ações tokenizadas, IA, DePIN), a duração, convida técnicos ou escolhe entre os candidatos, e põe o prêmio.',
+          'O formato é um ranking de rentabilidade, sem partidas: cada técnico monta uma carteira com as moedas da liga e vence quem tiver o maior retorno acumulado. Desempate: a menor queda máxima no período.',
+          `Prêmio: ${SPONSORED.bps.podium / 100}% para o pódio (3 ou 4 primeiros), ${SPONSORED.bps.platform / 100}% para a plataforma e ${SPONSORED.bps.worldCup / 100}% para o Mundial.`,
+          `Liga Relâmpago: das 00:00 às 06:00 UTC, ${SPONSORED.flash.hours} rodadas de 1 hora. A tabela muda a cada hora e o pódio sai às 06:00.`,
+          'Para participar é preciso ter saldo no cofre de uma temporada; o principal continua protegido.',
+        ],
+      },
+      {
+        q: 'O que o investidor ganha?',
+        a: [
+          'Um histórico público e auditável de quem lê melhor cada setor, temporada após temporada.',
+          'Com um contrato de patrocínio, ele desbloqueia os dados privados de um técnico (escalações diárias, setores, drawdown, volatilidade, CSV). Os analistas mais consistentes podem virar contratações.',
+        ],
+      },
+      {
+        q: 'O que é real hoje e o que é simulado?',
+        a: [
+          'Real: os dados de mercado da CoinGecko, o motor de partidas, o login com carteira, o primeiro depósito (transação assinada por você no devnet) e a liquidação on-chain do Modo Demo (depósitos, divisão do rendimento e saque de 100%).',
+          'Simulado: o rendimento (accrue_yield), a escala do devnet (US$ 1 = 0,001 SOL) e a criação de ligas patrocinadas, que ainda não pagam on-chain.',
+          `O Modo Demo é uma prévia compacta da Série D: 20 times e 38 rodadas com dias reais da CoinGecko, jogados em 15 segundos. A temporada oficial tem ${SEASON.clubs} times e ${SEASON.rounds} rodadas.`,
+        ],
+      },
+    ],
+  },
+  en: {
+    eyebrow: 'How it works',
+    title: 'The Anti-Bet model',
+    lead: 'You lock savings, pick a squad of crypto assets and compete only for the yield. Your principal comes back in full.',
+    calTitle: `${YEAR} calendar`,
+    calNote: `5 seasons of ${SEASON.clubs} clubs and ${SEASON.rounds} daily rounds, locking on day ${SEASON.lockDay}. The World Cup takes the place of a 6th season.`,
+    now: 'Today: pre-season (hackathon, Solana devnet)',
+    season: (n) => `Season ${n}`,
+    lock: 'Lock and round 1',
+    last: 'Last round',
+    settle: 'Settlement and withdrawal',
+    wc: 'World Cup',
+    wcStages: { r32: 'Round of 32', r16: 'Round of 16', qf: 'Quarter-finals', sf: 'Semi-finals', final: 'Final' },
+    wcPrizes: 'World Cup prizes',
+    entryOpen: 'Entry vaults open on devnet',
+    faqTitle: 'FAQ',
+    back: '← Back home',
+    faq: [
+      {
+        q: 'How does a round work?',
+        a: [
+          'Every round closes at 00:00 UTC, the same moment CoinGecko closes its daily candle.',
+          'You can change your line-up at any time of day (up to 3 transfers per round). Whatever is saved at 00:00 UTC is locked and plays the round that starts then: save at 23:59 and you play tomorrow; save at 00:01 and you play the day after.',
+          'The lock is blind: only a hash of the line-up is recorded and revealed later, so nobody can copy a rival.',
+          'The score compares both teams’ weighted return for the day: every +1.0% of advantage is a goal; within 0.15 pp it is a draw.',
+        ],
+      },
+      {
+        q: 'What does a season look like?',
+        a: [
+          `${SEASON.clubs} clubs, home and away: ${SEASON.rounds} rounds, one per day. Your principal stays locked for the season’s ~${SEASON.lockDays}-day window.`,
+          `Divisions are savings tiers: Serie D from US$${DIVISIONS.D.minLockedUsd}, C from US$${DIVISIONS.C.minLockedUsd}, B from US$${DIVISIONS.B.minLockedUsd} and A from US$${DIVISIONS.A.minLockedUsd}.`,
+          `The top ${SEASON.promoted} go up (if they hold the next tier’s balance) and the bottom ${SEASON.relegated} go down. Moving up a league means saving more: that is the habit we want to build.`,
+          'After settlement you withdraw 100% of your principal or roll it into the next season.',
+        ],
+      },
+      {
+        q: 'Can I lose my money?',
+        a: [
+          'The game never touches your principal: the contract only splits the yield, and everyone, including last place, withdraws 100% of their deposit.',
+          'That is not zero risk: the principal sits in a lending protocol (see below), which carries its own smart-contract risk. We will always say which protocol is used and why.',
+        ],
+      },
+      {
+        q: 'Where does the yield come from?',
+        a: [
+          'Deposits will be in digital dollars (USDC), not SOL: this is savings, and the principal should not swing with a coin’s price.',
+          'While the season runs, the vault lends that USDC on a Solana lending protocol (in the style of Kamino or marginfi). Borrowers pay interest.',
+          'At settlement the vault withdraws everything, returns 100% of the principal and splits only the interest: 40% / 22% / 13% to the podium, 20% to the World Cup vault and 5% to the platform.',
+          'An option for the RWA narrative: tokenized US Treasury bills, with a steadier yield (around 4–5% a year).',
+          'Lending rates move with the market. Today, on devnet, the yield is simulated (about 7% a year, via the accrue_yield instruction).',
+        ],
+      },
+      {
+        q: 'How much does it actually earn?',
+        a: [
+          `With ${usdEn(DEPOSIT)} at ${APY * 100}% a year, a ${SEASON.rounds}-day season earns about ${usdEn(perPlayer)} per person.`,
+          `The prize matters because it pools everyone’s interest: a league of ${SEASON.clubs} people with ${usdEn(DEPOSIT)} each earns about ${usdEn(pool)} per season, and the champion takes 40%. Higher divisions hold bigger deposits, so their prizes grow too.`,
+          'On top of that come the sponsored-league and World Cup prizes, paid by investors, not by players.',
+        ],
+      },
+      {
+        q: 'How do I qualify for the World Cup?',
+        a: [
+          `The World Cup runs at year end, in place of a 6th season: the year’s top ${WORLD_CUP_RULES.qualifiers}, straight knockout, one week (${WORLD_CUP_RULES.tieDays} rounds) per stage.`,
+          'Season score = points ÷ maximum possible × division weight (D 1.0 · C 1.25 · B 1.5 · A 2.0).',
+          `Year score = sum of your best ${WORLD_CUP_RULES.bestSeasons} seasons (out of 5). Someone who played a single season adds at most one score; someone who played all year adds four. Dropping the worst leaves room for one bad season.`,
+          `You need at least ${WORLD_CUP_RULES.minSeasons} seasons played. Tiebreak: the lowest swing in points per round (the most consistent).`,
+          'The prize comes from the World Cup vault, fed by 20% of every league’s interest and 10% of sponsored prizes.',
+        ],
+      },
+      {
+        q: 'What are sponsored leagues?',
+        a: [
+          'An investor creates the league: picks the coins (general or a narrative such as tokenized stocks, AI, DePIN), the duration, invites coaches or chooses among applicants, and puts up the prize.',
+          'The format is a return ranking, with no matches: each coach builds a portfolio from the league’s coins and the highest cumulative return wins. Tiebreak: the smallest drawdown over the period.',
+          `Prize: ${SPONSORED.bps.podium / 100}% to the podium (top 3 or 4), ${SPONSORED.bps.platform / 100}% to the platform and ${SPONSORED.bps.worldCup / 100}% to the World Cup.`,
+          `Flash League: 00:00 to 06:00 UTC, ${SPONSORED.flash.hours} one-hour rounds. The table changes every hour and the podium is decided at 06:00.`,
+          'To join you need a balance in a season vault; your principal stays protected.',
+        ],
+      },
+      {
+        q: 'What does the investor get?',
+        a: [
+          'A public, auditable track record of who reads each sector best, season after season.',
+          'With a sponsorship contract they unlock a coach’s private data (daily line-ups, sectors, drawdown, volatility, CSV). The most consistent analysts can become hires.',
+        ],
+      },
+      {
+        q: 'What is real today and what is simulated?',
+        a: [
+          'Real: CoinGecko market data, the match engine, wallet sign-in, the first deposit (a transaction you sign on devnet) and the Demo’s on-chain settlement (deposits, yield split and 100% withdrawal).',
+          'Simulated: the yield (accrue_yield), the devnet scale (US$1 = 0.001 SOL) and sponsored-league creation, which does not pay on-chain yet.',
+          `Demo Mode is a compact preview of Serie D: 20 clubs and 38 rounds of real CoinGecko days, played in 15 seconds. The official season has ${SEASON.clubs} clubs and ${SEASON.rounds} rounds.`,
+        ],
+      },
+    ],
+  },
+};
+
+export default function Faq() {
+  const { lang } = useI18n();
+  const { go } = useGame();
+  const T = TEXT[lang];
+  const d = (x: Date) => fmt(x, lang);
+  return (
+    <motion.div variants={stagger} initial="hidden" animate="show" className="faq">
+      <motion.section variants={rise} className="hero">
+        <div className="eyebrow">{T.eyebrow}</div>
+        <h1 className="mt8">{T.title}</h1>
+        <p className="muted" style={{ margin: '12px 0 0' }}>{T.lead}</p>
+      </motion.section>
+
+      <motion.section variants={rise} className="card mt16" data-section="calendar">
+        <div className="eyebrow lime">{T.calTitle}</div>
+        <p className="muted small" style={{ margin: '6px 0 12px' }}>{T.calNote}</p>
+        <div className="timeline">
+          <div className="tl-item now">
+            <span className="tl-dot" />
+            <b className="small">{T.now}</b>
+          </div>
+          {cal.seasons.map((s) => (
+            <div key={s.index} className={`tl-item ${s.index === 1 ? 'next' : ''}`}>
+              <span className="tl-dot" />
+              <div>
+                <b>{T.season(s.index)}</b>
+                {s.index === 1 && <span className="chip lime" style={{ marginLeft: 8, fontSize: 10 }}>{T.entryOpen}</span>}
+                <div className="small mono muted">
+                  {T.lock} {d(s.lock)} · {T.last} {d(s.lastRound)} · {T.settle} {d(s.settle)}
+                </div>
+              </div>
+            </div>
+          ))}
+          <div className="tl-item wc">
+            <span className="tl-dot" />
+            <div>
+              <b>🏆 {T.wc}</b>
+              <div className="small mono muted">
+                {cal.worldCup.stages.map((st) => `${T.wcStages[st.id]} ${d(st.start)}`).join(' · ')} · {T.wcPrizes} {d(cal.worldCup.prizes)}
+              </div>
+            </div>
+          </div>
+        </div>
+      </motion.section>
+
+      <motion.section variants={rise} className="mt16" data-section="faq">
+        <h2>{T.faqTitle}</h2>
+        <div className="stack mt12" style={{ gap: 8 }}>
+          {T.faq.map((it, i) => (
+            <details key={it.q} className="card faq-item" open={i === 0}>
+              <summary>{it.q}</summary>
+              {it.a.map((p) => (
+                <p key={p} className="small" style={{ margin: '8px 0 0' }}>{p}</p>
+              ))}
+            </details>
+          ))}
+        </div>
+      </motion.section>
+
+      <CgCredit />
+      <button className="btn block mt16" onClick={() => go('home')}>{T.back}</button>
+    </motion.div>
+  );
+}

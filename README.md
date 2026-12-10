@@ -1,10 +1,10 @@
 # Anti-Bet ⚽
 
-**Zero-loss crypto fantasy football on Solana.** Instead of betting, you lock savings, pick a squad of real crypto assets and play a 38-round league scored by real CoinGecko market data. The winners split the yield. **Everyone, including last place, withdraws 100% of their principal.**
+**Zero-loss crypto fantasy football on Solana.** Instead of betting, you lock savings, pick a squad of real crypto assets and play a league scored by real CoinGecko market data. The winners split the yield. **Everyone, including last place, withdraws 100% of their principal.**
 
 **Live app:** https://antibet.jornadio.com. It is a mobile-first PWA on Solana devnet, in English and Portuguese.
 
-**Demo video (2:50):** https://youtu.be/klcwTYR0oaE · **1-minute pitch:** https://youtu.be/H6gtPsxeL34
+**Demo video (2:50):** https://youtu.be/klcwTYR0oaE · **1-minute pitch:** https://youtu.be/H6gtPsxeL34 · **How it works / FAQ:** https://antibet.jornadio.com/#faq
 
 Built for the **Long Tail hackathon (CoinGecko API × Superteam on Solana)**, from scratch, in December 2026.
 
@@ -29,9 +29,9 @@ Football bettors spend hours studying odds, form and line-ups. For a few, that s
 - **Value for investors.** Whoever manages crypto investments gains a pool of analysts who prove their consistency over most of the year. Today that is data for decisions; tomorrow, a hire. Anti-Bet is educational for players and profitable for investors.
 - **A deposit that is a ticket in, not just savings.** The principal always comes back in full, and while it is locked it gives access to sponsored leagues, their prizes and the investors watching them.
 
-### Sponsored leagues (next)
+### Sponsored leagues
 
-The sponsorship side grows into a **marketplace of leagues funded by investors**. A sponsor creates a league, picks its coins, sets how long it runs (a week, a month, a full season) and invites the coaches, choosing from invitations and applications. Leagues can be **general** or follow a **narrative**: tokenized stocks (RWA), AI, DePIN, memecoins. The sponsor's prize is split **70% to the podium (top 3 or 4), 20% to the platform and 10% to the World Cup vault**. For example, a *Tokenized Stocks League* for one month with a **US$ 1,000 prize**. Anyone with savings in the Anti-Bet vault can apply, and their principal stays protected. Sponsors get what they pay for: a live view of who reads their sector best. The app already lets you **simulate both sides**: a player's first deposit (what it unlocks) and an investor creating a league, with live CoinGecko data for the chosen coins and real last-season numbers for the applicants.
+The sponsorship side grows into a **marketplace of leagues funded by investors**. A sponsor creates a league, picks its coins, sets how long it runs (a week, a month, a full season) and invites the coaches, choosing from invitations and applications. Leagues can be **general** or follow a **narrative**: tokenized stocks (RWA), AI, DePIN, memecoins. The format is a **return ranking**, not matches: each coach builds a portfolio from the league's coins and the highest cumulative return wins (tiebreak: smallest drawdown), which is exactly what an investor wants to know. A **Flash League** runs from 00:00 to 06:00 UTC in six one-hour rounds. The sponsor's prize is split **70% to the podium (top 3 or 4), 20% to the platform and 10% to the World Cup vault**. For example, a *Tokenized Stocks League* for one month with a **US$ 1,000 prize**. Anyone with savings in the Anti-Bet vault can apply, and their principal stays protected. Sponsors get what they pay for: a live view of who reads their sector best. The app already lets you **simulate both sides**: a player's first deposit (what it unlocks) and an investor creating a league, with live CoinGecko data for the chosen coins and real last-season numbers for the applicants.
 
 ## Try it in 2 minutes (judges)
 
@@ -45,8 +45,13 @@ The sponsorship side grows into a **marketplace of leagues funded by investors**
    - **Squad**: build a 1-3-3-4 line-up, go long or short on each asset, pick a captain.
    - **Friendly**: a 15-minute live match driven by real-time prices, or a 2-minute replay of the real market.
    - **Sponsors**: investors sponsor good coaches to see their private data and run a one-day knockout cup.
+   - **How it works** (the **?** button, or `/#faq`): the 2027 calendar, the round rules, the World Cup criteria and where the yield comes from.
+5. Optional, with a devnet wallet (Phantom, Solflare, Backpack; Mobile Wallet Adapter on Android):
+   - on **Home**, connect and **sign in**: a free message signature (Sign-In With Solana style, verified with ed25519), no transaction;
+   - choose **Player** or **Investor** (investors land on Sponsors);
+   - make your **first deposit** for real: a devnet transaction you sign into one of the 2027 Season 1 Serie D entry vaults (US$10 / 50 / 200 / 1,000 tiers at a demo scale of US$1 = 0.001 devnet SOL; free SOL at https://faucet.solana.com).
 
-No wallet is needed: a server-side demo sponsor pays the devnet fees. You can also connect a devnet wallet such as Phantom or Solflare and sign yourself.
+No wallet is needed for the demo: a server-side demo sponsor pays the devnet fees. You can also connect a devnet wallet and sign yourself.
 
 ## How it plays
 
@@ -59,11 +64,16 @@ No wallet is needed: a server-side demo sponsor pays the devnet fees. You can al
 | Counter-attack | When both teams fall, every 0.5% of loss avoided scores a goal |
 | Away shield | Away from home, GK and DEF losses count at 50% |
 | Table | 3/1/0 points; tiebreak by wins, then by cumulative return |
-| Season | 20 clubs, 38 rounds. The top 3 are promoted and share the yield; the bottom 4 are relegated |
+| Round | Closes at **00:00 UTC**, with CoinGecko's daily candle. Change your line-up any time (up to 3 transfers); whatever is saved at 00:00 UTC is blind-locked (hash commit) and plays that round |
+| Season | **28 clubs, 54 daily rounds** inside a ~60-day lock window. The top 4 are promoted, the bottom 5 relegated; the podium shares the yield. (Demo Mode plays a compact 20-club, 38-round Serie D preview in 15 seconds.) |
 
 **Divisions are savings tiers.** To play in Série C, B or A you need a minimum amount locked in the vault *and* a top-3 finish in the division below. Moving up a league means saving more, and that is the habit we want to build.
 
-**Calendar (design):** seasons are bimonthly and lock on the 1st of Jan, Mar, May, Jul, Sep and Nov. At year end, a **World Cup** (group stage, then knockout) for the top 32 of the general ranking is paid from the `WorldCupVault`.
+**Calendar:** five seasons a year lock on the **10th of Jan, Mar, May, Jul and Sep** (away from New Year). 2027 Season 1: lock 10 Jan, last round 4 Mar, settlement 5 Mar. After settlement you withdraw 100% or roll into the next season.
+
+**World Cup:** it replaces a sixth season (10 Nov – 15 Dec). The year's **top 32** play a straight knockout, one week per stage. Qualification rewards consistency, not one lucky season: season score = points ÷ max points × division weight (D 1.0, C 1.25, B 1.5, A 2.0); year score = **sum of your best 4 of 5 seasons**; at least 3 seasons played; tiebreak by the lowest swing in points per round. It is paid from the `WorldCupVault`.
+
+**Where the yield comes from (mainnet design):** deposits in **USDC**, so savings don't swing with a coin's price. While a season runs, the vault lends the USDC on a Solana lending protocol (Kamino / marginfi style) or, for the RWA narrative, holds tokenized US Treasury bills. At settlement it returns 100% of the principal and splits only the interest. Honest numbers: US$50 at 5% earns about US$0.37 per person over a 54-day season; a 28-player league pools about US$10 for the podium, and sponsored leagues and the World Cup add investor-funded prizes on top. "Principal protected" means the game never uses it; the lending protocol still carries its own smart-contract risk, which we disclose. On devnet the yield is simulated via `accrue_yield`.
 
 **Sponsorship:** an investor pays a season contract to unlock a coach's private data: daily line-ups, which sectors they hit, drawdown, volatility, and a CSV export. The fee is split 30% to the coach (paid per delivered round), 40% to the league prize, 10% to the World Cup and 20% to the platform. Day-trader sponsors can also invite 8 coaches from any league to a **Day Cup**. It is a one-day knockout in 8-hour windows, and the sponsor puts up the prize.
 
@@ -88,7 +98,7 @@ Solana holds the money and enforces the zero-loss promise. The Anchor program `a
 | Instruction | What it does |
 |---|---|
 | `initialize` | Protocol config + the `WorldCupVault` PDA |
-| `create_league` | A league vault: division, principal per player, up to 20 players, end time |
+| `create_league` | A league vault: division, principal per player, up to 20 players (28 in the next program upgrade), end time |
 | `deposit` | A player locks the principal |
 | `accrue_yield` | Yield enters the vault (simulated on devnet; lending or liquid staking on mainnet) |
 | `settle` | Splits **only the yield**: 40% / 22% / 13% to the top 3, 20% to `WorldCupVault`, 5% to the treasury |
@@ -100,9 +110,16 @@ Solana holds the money and enforces the zero-loss promise. The Anchor program `a
 | Program | [`GqVTMD9xzsPGZvbaNckexdjq2XLgp1Xz5YxZ2xoWxQpH`](https://explorer.solana.com/address/GqVTMD9xzsPGZvbaNckexdjq2XLgp1Xz5YxZ2xoWxQpH?cluster=devnet) |
 | Config | `6gP2J12cCLGkm8N3PbXnrqHhpTYMqBSWmaz36gvAgCc7` |
 | WorldCupVault | [`CmcQevjXbvx6hbxxXq7n9XU14QK1SCJpj93ojnX4eFga`](https://explorer.solana.com/address/CmcQevjXbvx6hbxxXq7n9XU14QK1SCJpj93ojnX4eFga?cluster=devnet) |
+| 2027 Season 1 entry vault, US$10 tier | [`34vabkZyZfTxQp2FheNCJM46yzLf1UKaV4vLyCVFng5d`](https://explorer.solana.com/address/34vabkZyZfTxQp2FheNCJM46yzLf1UKaV4vLyCVFng5d?cluster=devnet) |
+| 2027 Season 1 entry vault, US$50 tier | [`12gYzkDaKGuZDcBCqNr5ZXfi1m8p8KVKdQdiieMQRiCM`](https://explorer.solana.com/address/12gYzkDaKGuZDcBCqNr5ZXfi1m8p8KVKdQdiieMQRiCM?cluster=devnet) |
+| 2027 Season 1 entry vault, US$200 tier | [`7jnuzCknnQwnHkhn41ypGSrFHmXD329ajWAZgC3JZDun`](https://explorer.solana.com/address/7jnuzCknnQwnHkhn41ypGSrFHmXD329ajWAZgC3JZDun?cluster=devnet) |
+| 2027 Season 1 entry vault, US$1,000 tier | [`CqJo51ATEa2iSdG6Ag1hxYE545xX16biY5W3KWGxynRw`](https://explorer.solana.com/address/CqJo51ATEa2iSdG6Ag1hxYE545xX16biY5W3KWGxynRw?cluster=devnet) |
 
 In the app:
 - **Wallets:** the Solana Wallet Adapter (Wallet Standard) lets players sign with their own devnet wallet.
+- **Sign-in:** wallet sign-in with a free signed message (Sign-In With Solana style), verified client-side with ed25519; the user then picks a Player or Investor role.
+- **Payments:** the first deposit is a real `deposit` transaction the user signs into a Season 1 entry vault; the app reads the vault's seats and the user's `Player` PDA back from the chain.
+- **Mobile:** works with the Mobile Wallet Adapter on Android (transactions are sent as versioned transactions, pre-signed by any extra signers).
 - **Live data:** the Home screen reads the `WorldCupVault` balance live from the chain.
 - **Demo signer:** without a wallet, a server-side demo sponsor ([`proxy/demo.php`](proxy/demo.php)) signs instead. It signs only transactions that match a closed allow-list (this program's instructions with amount caps, plus bot→sponsor refunds), and it is rate-limited per IP. The key never reaches the browser.
 
@@ -163,7 +180,7 @@ This is a hackathon MVP on **devnet**. The principal is in devnet SOL and the yi
 
 Next steps:
 - **USDC vaults** (SPL token), so savings are in dollars, with real yield from lending or liquid staking.
-- Persistent leagues with real players, a general ranking, and the bimonthly calendar on-chain.
+- Persistent leagues with real players, the 28-club / 54-round season, the World Cup ranking and the calendar on-chain.
 - Solana Mobile Wallet Adapter for Seeker, and Blinks for friendly invites.
 - On-chain sponsorship contracts.
 - Sponsored leagues on-chain: general or narrative (tokenized stocks, AI, DePIN, memecoins), with the sponsor's coin list, duration, invited coaches and a 70/20/10 prize split, open to everyone with savings in the vault.

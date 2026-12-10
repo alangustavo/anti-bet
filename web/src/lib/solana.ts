@@ -251,15 +251,15 @@ export async function sendViaWallet(conn: Connection, send: WalletSend, feePayer
 
 /**
  * Criados pela autoridade do projeto no devnet (create_league, division = 0, 20 vagas,
- * fim 31/01/2027). Escala da demo: US$ 1 = 0,001 SOL de devnet.
+ * Temporada 1 de 2027: trava 10/01, liquidação 05/03/2027). Escala da demo: US$ 1 = 0,001 SOL de devnet.
  */
 export const ENTRY_TIERS = [
-  { usd: 10, leagueId: 2026120110n, lamports: 10_000_000 },
-  { usd: 50, leagueId: 2026120150n, lamports: 50_000_000 },
-  { usd: 200, leagueId: 2026120200n, lamports: 200_000_000 },
-  { usd: 1000, leagueId: 2026121000n, lamports: 1_000_000_000 },
+  { usd: 10, leagueId: 2027010010n, lamports: 10_000_000 },
+  { usd: 50, leagueId: 2027010050n, lamports: 50_000_000 },
+  { usd: 200, leagueId: 2027010200n, lamports: 200_000_000 },
+  { usd: 1000, leagueId: 2027011000n, lamports: 1_000_000_000 },
 ] as const;
-export const ENTRY_END = new Date(Date.UTC(2027, 0, 31, 23, 59, 59));
+export const ENTRY_END = new Date(Date.UTC(2027, 2, 5));
 
 export interface EntryVaultState {
   usd: number;

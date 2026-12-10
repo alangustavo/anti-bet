@@ -133,6 +133,13 @@ export default function Home() {
         <DepositCard />
         <WorldCupVaultCard />
 
+        <motion.button variants={rise} className="cta-tile faq-tile" onClick={() => (haptic.tap(), go('faq'))}>
+          <div className="eyebrow lime">{t.home.faqEyebrow}</div>
+          <h3 className="mt8">{t.home.faqTitle}</h3>
+          <p className="muted small" style={{ margin: '4px 0 0', maxWidth: 260 }}>{t.home.faqText}</p>
+          <div className="big-ico" style={{ fontSize: 40 }}>📅</div>
+        </motion.button>
+
         <motion.button variants={rise} className="cta-tile" onClick={() => (haptic.tap(), go('demo'))}>
           <div className="eyebrow lime">{t.home.demoEyebrow}</div>
           <h2 className="mt8">{t.home.demoTitle}</h2>

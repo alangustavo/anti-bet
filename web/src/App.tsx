@@ -11,6 +11,7 @@ import Squad from './screens/Squad';
 import Demo from './screens/Demo';
 import Friendly from './screens/Friendly';
 import Sponsor from './screens/Sponsor';
+import Faq from './screens/Faq';
 import { I18nProvider, useI18n } from './lib/i18n';
 import { CG_URL } from './components/ui';
 
@@ -26,7 +27,7 @@ function Shell() {
   const { tab, go, toast } = useGame();
   const { t, lang, setLang } = useI18n();
   const [muted, setMuted] = useState(sound.muted);
-  const Screen = { home: Home, squad: Squad, demo: Demo, friendly: Friendly, sponsor: Sponsor }[tab];
+  const Screen = { home: Home, squad: Squad, demo: Demo, friendly: Friendly, sponsor: Sponsor, faq: Faq }[tab];
   return (
     <>
       <div className="stadium">
@@ -54,6 +55,9 @@ function Shell() {
           <button className="icon-btn" aria-label={muted ? t.common.soundOn : t.common.soundOff} onClick={() => setMuted(sound.toggle())}>
             {muted ? '🔇' : '🔊'}
           </button>
+          <button className="icon-btn" aria-label={t.nav.faq} title={t.nav.faq} onClick={() => (haptic.tap(), go('faq'))}>
+            ?
+          </button>
           <WalletMultiButton />
         </header>
 
@@ -73,6 +77,10 @@ function Shell() {
           Powered by{' '}
           <a href={CG_URL} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--ice)' }}>
             CoinGecko API
+          </a>
+          {' · '}
+          <a href="#faq" onClick={(e) => (e.preventDefault(), go('faq'))} style={{ color: 'var(--ice)' }}>
+            {t.nav.faq}
           </a>
           {' · '}
           {t.common.footer}

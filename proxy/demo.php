@@ -2,14 +2,14 @@
 // Assinante da carteira patrocinadora da demo (devnet).
 // A chave fica só no servidor (antibet-config.php, fora da pasta pública). O navegador monta as
 // transações da temporada e pede a assinatura; este script só assina o que passa numa lista fechada:
-// - instruções do programa Anti-Bet (create_league, deposit, accrue_yield, settle, withdraw) e
+// - instruções do programa Anti-Bet (create_league, deposit, accrue_yield, lend, repay, settle, withdraw) e
 //   transferências do System Program;
-// - todo depósito é em nome da patrocinadora ou de um dos 3 bots, cujas chaves também só existem aqui;
+// - todo depósito é em nome da patrocinadora ou de um dos 27 bots, cujas chaves também só existem aqui;
 // - transferências só saem dos bots e só voltam para a patrocinadora;
 // - principal e yield limitados, e teto de temporadas por IP e por dia.
 // Assim ninguém consegue tirar SOL da patrocinadora para uma carteira própria.
 //
-// GET  /api/demo.php?op=info  -> { sponsor, bots[3] }        (chaves públicas em base64)
+// GET  /api/demo.php?op=info  -> { sponsor, bots[27] }       (chaves públicas em base64)
 // POST /api/demo.php?op=sign  { message: base64 }            -> { signatures: [{ pubkey, signature }] }
 declare(strict_types=1);
 require __DIR__ . '/ed25519.php';
@@ -44,16 +44,20 @@ const DISC = [
     'accrue_yield' => 'f31c5141afb20570',
     'settle' => 'af2ab957908366d4',
     'withdraw' => 'b712469c946da122',
+    'lend' => '59224ba87a2fb92d',
+    'repay' => 'ea674352d0eadba6',
 ];
 const MAX_PRINCIPAL = 100_000_000;   // 0,1 SOL por jogador
-const MAX_YIELD = 5_000_000;         // 0,005 SOL de yield simulado por liga
+const MAX_YIELD = 20_000_000;        // 0,02 SOL de yield simulado por liga (20 clubes × 0,1 SOL, 7% a.a., 38 dias)
 const MAX_IX = 12;
-const PER_IP_HOUR = 10;              // temporadas por IP por hora
-const PER_DAY = 200;                 // temporadas por dia, no total
+const PER_IP_HOUR = 5;               // temporadas por IP por hora (cada uma consome juros da financeira)
+const PER_DAY = 40;                  // temporadas por dia, no total
 
-// Chaves: a patrocinadora e 3 bots derivados dela (determinísticos, nunca saem do servidor).
+// Chaves: a patrocinadora e 27 bots derivados dela (os outros clubes de uma liga de 28;
+// determinísticos, nunca saem do servidor).
+const BOTS = 27;
 $seeds = [hex2bin($seedHex)];
-for ($i = 1; $i <= 3; $i++) $seeds[] = hash('sha256', $seeds[0] . "antibet-demo-bot-$i", true);
+for ($i = 1; $i <= BOTS; $i++) $seeds[] = hash('sha256', $seeds[0] . "antibet-demo-bot-$i", true);
 $keys = [];  // pubkey (binário) => semente
 foreach ($seeds as $s) $keys[Ed25519::publicKey($s)] = $s;
 $pubkeys = array_keys($keys);
@@ -149,6 +153,10 @@ for ($n = 0; $n < $nIx; $n++) {
             break;
         case 'withdraw':
             if (!$ours($acc[0])) fail(403, 'Saque fora da regra');
+            break;
+        case 'lend':  // a liga (criada pela patrocinadora) empresta o principal à financeira
+        case 'repay': // a financeira devolve principal + juros calculados pelo programa
+            if ($acc[0] !== $sponsor) fail(403, "$name fora da regra");
             break;
     }
 }

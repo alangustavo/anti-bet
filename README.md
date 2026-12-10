@@ -38,9 +38,10 @@ The sponsorship side grows into a **marketplace of leagues funded by investors**
 1. Open https://antibet.jornadio.com and tap **Demo**. You can switch to **EN** at the top.
 2. Tap **Kick-off**. The app pulls 90 days of real daily candles from CoinGecko for about 45 assets. It then plays a full 20-club, 38-round home-and-away season in about 15 seconds.
 3. At the end, tap **Run on Solana**. Three real devnet transactions run, each linked to Solana Explorer:
-   - create a league vault and deposit, then accrue yield (about 7% APY over 38 days);
-   - `settle`, which splits the yield 40/22/13 to the top 3, 20% to the World Cup vault and 5% to the protocol;
-   - `withdraw`, which gives everyone 100% of their principal back.
+   - create a league vault and **every club deposits** (all 20 clubs of the demo league, bots included; the bots' keys live on the server);
+   - the league **lends the whole principal to an on-chain lending reserve** (a simulated lending protocol) and gets it back **with interest computed by the program: 7% APY × 2/12 of a year**; then `settle` splits only that interest 40/22/13 to the real top 3, 20% to the World Cup vault and 5% to the protocol;
+   - `withdraw`, which gives everyone 100% of their principal back (bots return everything to the demo sponsor).
+   With your own wallet you sign only your deposit and your withdrawal; the demo sponsor pays for the vault and the bots, so your wallet ends with **+ prize − fees**.
 4. Then try the other screens:
    - **Squad**: build a 1-3-3-4 line-up, go long or short on each asset, pick a captain.
    - **Friendly**: a 15-minute live match driven by real-time prices, or a 2-minute replay of the real market.
@@ -74,7 +75,7 @@ No wallet is needed for the demo: a server-side demo sponsor pays the devnet fee
 
 **World Cup:** it replaces a sixth season (10 Nov – 15 Dec). The year's **top 32** play a straight knockout, one week per stage. Qualification rewards consistency, not one lucky season: season score = points ÷ max points × division weight (D 1.0, C 1.25, B 1.5, A 2.0); year score = **sum of your best 4 of 5 seasons**; at least 3 seasons played; tiebreak by the lowest swing in points per round. It is paid from the `WorldCupVault`.
 
-**Where the yield comes from (mainnet design):** deposits in **USDC**, so savings don't swing with a coin's price. While a season runs, the vault lends the USDC on a Solana lending protocol (Kamino / marginfi style) or, for the RWA narrative, holds tokenized US Treasury bills. At settlement it returns 100% of the principal and splits only the interest. Honest numbers: US$50 at 5% earns about US$0.40 per person over a 59-day season; a 28-player league pools about US$11 for the podium, and sponsored leagues and the World Cup add investor-funded prizes on top. "Principal protected" means the game never uses it; the lending protocol still carries its own smart-contract risk, which we disclose. On devnet the yield is simulated via `accrue_yield`.
+**Where the yield comes from (mainnet design):** deposits in **USDC**, so savings don't swing with a coin's price. While a season runs, the vault lends the USDC on a Solana lending protocol (Kamino / marginfi style) or, for the RWA narrative, holds tokenized US Treasury bills. At settlement it returns 100% of the principal and splits only the interest. Honest numbers: US$50 at 5% earns about US$0.40 per person over a 59-day season; a 28-player league pools about US$11 for the podium, and sponsored leagues and the World Cup add investor-funded prizes on top. "Principal protected" means the game never uses it; the lending protocol still carries its own smart-contract risk, which we disclose. On devnet a **simulated lending reserve** plays the lender on-chain: leagues lend their principal to it and get it back with 7% APY × 2/12 interest computed by the program.
 
 **Sponsorship:** an investor pays a season contract to unlock a coach's private data: daily line-ups, which sectors they hit, drawdown, volatility, and a CSV export. The fee is split 30% to the coach (paid per delivered round), 40% to the league prize, 10% to the World Cup and 20% to the platform. Day-trader sponsors can also invite 8 coaches from any league to a **Day Cup**. It is a one-day knockout in 8-hour windows, and the sponsor puts up the prize.
 
@@ -101,7 +102,8 @@ Solana holds the money and enforces the zero-loss promise. The Anchor program `a
 | `initialize` | Protocol config + the `WorldCupVault` PDA |
 | `create_league` | A league vault: division (0–3 = Serie D–A, 4 = sponsored), principal per player, up to 28 players, end time |
 | `deposit` | A player locks the principal |
-| `accrue_yield` | Yield enters the vault (simulated on devnet; lending or liquid staking on mainnet) |
+| `accrue_yield` | A sponsor's prize enters a vault (sponsored leagues) |
+| `init_reserve` / `lend` / `repay` | **Simulated lending protocol** (`LendingReserve` PDA): a league lends its whole principal; `repay` returns principal + interest computed on-chain (`apy_bps` = 700, `term_months` = 2). Interest comes only from the reserve's own capital; lent principal is ring-fenced, and after the league ends anyone can call `repay`, so principal can never get stuck. Tested with [`contracts/scripts/test-lending.mjs`](contracts/scripts/test-lending.mjs) |
 | `settle` | Splits **only the yield**: 40% / 22% / 13% to the top 3, 20% to `WorldCupVault`, 5% to the treasury |
 | `settle_sponsored` | Sponsored leagues (division 4): the sponsor's prize (paid in via `accrue_yield`) is split **70% to the podium** (35/21/14, or 28/21/14/7 with an optional 4th place passed as a remaining account), **10% to `WorldCupVault`** and **20% to the platform**. Regular `settle` refuses sponsored leagues. Tested end to end on devnet with [`contracts/scripts/test-sponsored.mjs`](contracts/scripts/test-sponsored.mjs) |
 | `withdraw` | Returns 100% of the principal plus any prize. If a league is never settled, every player can withdraw their own principal 7 days after it ends |
@@ -112,6 +114,7 @@ Solana holds the money and enforces the zero-loss promise. The Anchor program `a
 | Program | [`GqVTMD9xzsPGZvbaNckexdjq2XLgp1Xz5YxZ2xoWxQpH`](https://explorer.solana.com/address/GqVTMD9xzsPGZvbaNckexdjq2XLgp1Xz5YxZ2xoWxQpH?cluster=devnet) |
 | Config | `6gP2J12cCLGkm8N3PbXnrqHhpTYMqBSWmaz36gvAgCc7` |
 | WorldCupVault | [`CmcQevjXbvx6hbxxXq7n9XU14QK1SCJpj93ojnX4eFga`](https://explorer.solana.com/address/CmcQevjXbvx6hbxxXq7n9XU14QK1SCJpj93ojnX4eFga?cluster=devnet) |
+| LendingReserve (simulated lender) | [`H6sYPThF41Ez4yTKn5NehPmDHbFCD2Ztq9tg9wmRHV11`](https://explorer.solana.com/address/H6sYPThF41Ez4yTKn5NehPmDHbFCD2Ztq9tg9wmRHV11?cluster=devnet) |
 | 2027 Season 1 entry vault, US$10 tier | [`34vabkZyZfTxQp2FheNCJM46yzLf1UKaV4vLyCVFng5d`](https://explorer.solana.com/address/34vabkZyZfTxQp2FheNCJM46yzLf1UKaV4vLyCVFng5d?cluster=devnet) |
 | 2027 Season 1 entry vault, US$50 tier | [`12gYzkDaKGuZDcBCqNr5ZXfi1m8p8KVKdQdiieMQRiCM`](https://explorer.solana.com/address/12gYzkDaKGuZDcBCqNr5ZXfi1m8p8KVKdQdiieMQRiCM?cluster=devnet) |
 | 2027 Season 1 entry vault, US$200 tier | [`7jnuzCknnQwnHkhn41ypGSrFHmXD329ajWAZgC3JZDun`](https://explorer.solana.com/address/7jnuzCknnQwnHkhn41ypGSrFHmXD329ajWAZgC3JZDun?cluster=devnet) |
@@ -178,7 +181,7 @@ deploy.sh   build + upload to Hostinger
 
 ## Status and roadmap
 
-This is a hackathon MVP on **devnet**. The principal is in devnet SOL and the yield is simulated. Everything else is real: the market data, the matches and the on-chain vault logic.
+This is a hackathon MVP on **devnet**. The principal is in devnet SOL and the lender is a simulated on-chain lending reserve. Everything else is real: the market data, the matches and the on-chain vault logic.
 
 Next steps:
 - **USDC vaults** (SPL token), so savings are in dollars, with real yield from lending or liquid staking.

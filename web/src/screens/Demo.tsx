@@ -361,7 +361,7 @@ function Settlement({ rank }: { rank: number }) {
         setSigs((s) => ({ ...s, [k]: sig }));
         haptic.chain();
         ping(k === 'withdraw' ? 1320 : 980);
-      });
+      }, { sponsor });
       setResult(r);
       setState('done');
       championship();

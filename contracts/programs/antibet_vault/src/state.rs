@@ -52,3 +52,30 @@ pub struct Player {
     pub prize: u64,
     pub bump: u8,
 }
+
+/// Financeira simulada: recebe o principal das ligas e devolve principal + juros (apy × prazo).
+#[account]
+#[derive(InitSpace)]
+pub struct LendingReserve {
+    /// Juros ao ano, em basis points (700 = 7%).
+    pub apy_bps: u16,
+    /// Prazo de cada empréstimo, em meses (2 = 2/12 avos do ano).
+    pub term_months: u8,
+    /// Principal emprestado em aberto: reservado, nunca paga juros.
+    pub total_lent: u64,
+    pub total_interest_paid: u64,
+    pub loans: u64,
+    pub bump: u8,
+}
+
+/// Empréstimo de uma liga à financeira.
+#[account]
+#[derive(InitSpace)]
+pub struct Loan {
+    pub division: Pubkey,
+    pub principal: u64,
+    /// Juros previstos no lend; depois do repay, os juros efetivamente pagos.
+    pub interest: u64,
+    pub repaid: bool,
+    pub bump: u8,
+}

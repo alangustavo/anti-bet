@@ -78,7 +78,7 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
           'Enquanto a temporada roda, o cofre empresta esse USDC num protocolo de empréstimo da Solana (no estilo Kamino ou marginfi). Quem toma emprestado paga juros.',
           'Na liquidação, o cofre resgata tudo, devolve 100% do principal e divide só os juros: 40% / 22% / 13% para o pódio, 20% para o cofre do Mundial e 5% para a plataforma.',
           'Alternativa para a narrativa RWA: títulos do Tesouro dos EUA tokenizados, com rendimento mais estável (por volta de 4–5% ao ano).',
-          'A taxa de empréstimo varia com o mercado. Hoje, no devnet, o rendimento é simulado (cerca de 7% ao ano, pela instrução accrue_yield).',
+          'A taxa de empréstimo varia com o mercado. Hoje, no devnet, uma financeira simulada on-chain faz o papel do protocolo: a liga empresta todo o principal a ela, e ela devolve o principal + juros de 7% ao ano por 2/12 avos do ano, calculados pelo próprio contrato.',
         ],
       },
       {
@@ -120,7 +120,7 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
         q: 'O que é real hoje e o que é simulado?',
         a: [
           'Real: os dados de mercado da CoinGecko, o motor de partidas, o login com carteira, o primeiro depósito (transação assinada por você no devnet) e a liquidação on-chain do Modo Demo (depósitos, divisão do rendimento e saque de 100%).',
-          'Simulado: o rendimento (accrue_yield) e a escala do devnet (US$ 1 = 0,001 SOL). O programa já paga o prêmio patrocinado 70/20/10 on-chain (settle_sponsored, testado no devnet), mas as ligas patrocinadas e a Liga Relâmpago do app ainda mostram o prêmio sem liquidá-lo.',
+          'Simulado: o credor (uma financeira on-chain no lugar de um protocolo real) e a escala do devnet (US$ 1 = 0,001 SOL). O programa já paga o prêmio patrocinado 70/20/10 on-chain (settle_sponsored, testado no devnet), mas as ligas patrocinadas e a Liga Relâmpago do app ainda mostram o prêmio sem liquidá-lo.',
           `O Modo Demo é uma prévia compacta da Série D: 20 times e 38 rodadas com dias reais da CoinGecko, jogados em 15 segundos. A temporada oficial tem ${SEASON.clubs} times e ${SEASON.rounds} rodadas.`,
         ],
       },
@@ -178,7 +178,7 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
           'While the season runs, the vault lends that USDC on a Solana lending protocol (in the style of Kamino or marginfi). Borrowers pay interest.',
           'At settlement the vault withdraws everything, returns 100% of the principal and splits only the interest: 40% / 22% / 13% to the podium, 20% to the World Cup vault and 5% to the platform.',
           'An option for the RWA narrative: tokenized US Treasury bills, with a steadier yield (around 4–5% a year).',
-          'Lending rates move with the market. Today, on devnet, the yield is simulated (about 7% a year, via the accrue_yield instruction).',
+          'Lending rates move with the market. Today, on devnet, a simulated on-chain lending reserve plays the protocol: the league lends it all the principal and it pays back principal + 7% a year for 2/12 of a year, computed by the contract itself.',
         ],
       },
       {
@@ -220,7 +220,7 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
         q: 'What is real today and what is simulated?',
         a: [
           'Real: CoinGecko market data, the match engine, wallet sign-in, the first deposit (a transaction you sign on devnet) and the Demo’s on-chain settlement (deposits, yield split and 100% withdrawal).',
-          'Simulated: the yield (accrue_yield) and the devnet scale (US$1 = 0.001 SOL). The program already pays the 70/20/10 sponsored prize on-chain (settle_sponsored, tested on devnet), but the app’s sponsored leagues and Flash League still show the prize without settling it.',
+          'Simulated: the lender (an on-chain reserve standing in for a real protocol) and the devnet scale (US$1 = 0.001 SOL). The program already pays the 70/20/10 sponsored prize on-chain (settle_sponsored, tested on devnet), but the app’s sponsored leagues and Flash League still show the prize without settling it.',
           `Demo Mode is a compact preview of Serie D: 20 clubs and 38 rounds of real CoinGecko days, played in 15 seconds. The official season has ${SEASON.clubs} clubs and ${SEASON.rounds} rounds.`,
         ],
       },

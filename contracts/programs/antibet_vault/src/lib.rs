@@ -58,6 +58,21 @@ pub mod antibet_vault {
         instructions::league::handle_withdraw(ctx)
     }
 
+    /// Cria a financeira simulada (uma vez): juros de `apy_bps` ao ano por `term_months` meses.
+    pub fn init_reserve(ctx: Context<InitReserve>, apy_bps: u16, term_months: u8) -> Result<()> {
+        instructions::lending::handle_init_reserve(ctx, apy_bps, term_months)
+    }
+
+    /// A liga empresta o principal depositado à financeira.
+    pub fn lend(ctx: Context<Lend>) -> Result<()> {
+        instructions::lending::handle_lend(ctx)
+    }
+
+    /// A financeira devolve principal + juros ao cofre da liga.
+    pub fn repay(ctx: Context<Repay>) -> Result<()> {
+        instructions::lending::handle_repay(ctx)
+    }
+
     /// Distribui o superpote da Copa do Mundo: 50/30/20.
     pub fn distribute_world_cup(ctx: Context<DistributeWorldCup>) -> Result<()> {
         instructions::world_cup::handle_distribute_world_cup(ctx)

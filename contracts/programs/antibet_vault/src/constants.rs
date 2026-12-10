@@ -2,6 +2,8 @@ pub const CONFIG_SEED: &[u8] = b"config";
 pub const WORLD_CUP_SEED: &[u8] = b"world_cup";
 pub const DIVISION_SEED: &[u8] = b"division";
 pub const PLAYER_SEED: &[u8] = b"player";
+pub const RESERVE_SEED: &[u8] = b"lending_reserve";
+pub const LOAN_SEED: &[u8] = b"loan";
 
 pub const BPS: u64 = 10_000;
 /// Split do yield da divisão: campeão, vice, terceiro, Copa do Mundo. O tesouro fica com o

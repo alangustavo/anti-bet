@@ -73,6 +73,18 @@ export const ixSettle = (authority: PublicKey, division: PublicKey, winners: [Pu
     ...winners.map((w) => meta(playerPda(division, w), false, true)),
   ]);
 
+/** Financeira simulada (devnet): recebe o principal das ligas e devolve principal + juros. */
+export const RESERVE = PublicKey.findProgramAddressSync([Buffer.from('lending_reserve')], PROGRAM_ID)[0];
+export const loanPda = (division: PublicKey) => PublicKey.findProgramAddressSync([Buffer.from('loan'), division.toBuffer()], PROGRAM_ID)[0];
+/** Vagas por liga no programa (temporada oficial de 28 clubes). */
+export const MAX_PLAYERS = 28;
+
+export const ixLend = (authority: PublicKey, division: PublicKey) =>
+  ix('lend', [meta(authority, true, true), meta(division, false, true), meta(RESERVE, false, true), meta(loanPda(division), false, true), meta(SystemProgram.programId)]);
+
+export const ixRepay = (caller: PublicKey, division: PublicKey) =>
+  ix('repay', [meta(caller, true), meta(division, false, true), meta(RESERVE, false, true), meta(loanPda(division), false, true)]);
+
 export const ixWithdraw = (owner: PublicKey, division: PublicKey) =>
   ix('withdraw', [meta(owner, true, true), meta(division, false, true), meta(playerPda(division, owner), false, true)]);
 
@@ -143,65 +155,87 @@ export interface SettlementResult {
 const PLAYER_SPACE = 8 + 32 + 32 + 8 + 8 + 1;
 
 /**
- * A temporada inteira na Solana, em três transações:
- * 1. cria o cofre da liga, deposita o principal de cada participante e injeta o yield simulado;
- * 2. settle com o top 3 real da simulação: split 40/22/13/20/5;
- * 3. todos sacam 100% do principal (+ prêmio). Os bots devolvem o saldo à pagadora.
- * `top3[i] === null` quer dizer "o clube do usuário".
+ * A temporada inteira na Solana, perto do real:
+ * 1. a patrocinadora da demo cria o cofre e deposita o principal de cada bot; o usuário deposita o seu;
+ * 2. a liga empresta todo o principal à financeira simulada (lend);
+ * 3. a financeira devolve principal + juros de 7% a.a. × 2/12 (repay) e o settle divide só os
+ *    juros: 40/22/13 ao pódio real da simulação, 20% ao Mundial, 5% ao protocolo;
+ * 4. todos sacam 100% do principal (+ prêmio); os bots devolvem tudo à patrocinadora.
+ * Com a carteira do usuário, ela assina só o próprio depósito e o próprio saque (+ prêmio − taxas).
+ * Sem patrocinadora, a carteira paga tudo, com 3 bots efêmeros.
  */
 export async function runSeasonSettlement(
   conn: Connection,
   payer: Payer,
   userRank: number,
   onStep: (step: SettlementStep['key'], sig: string) => void,
-  opts: { principalSol?: number; apy?: number; days?: number } = {},
+  opts: { principalSol?: number; clubs?: number; sponsor?: Payer | null } = {},
 ): Promise<SettlementResult> {
+  const house = !payer.bots && opts.sponsor?.bots ? opts.sponsor : payer;
+  const split = house !== payer;
   const principal = BigInt(Math.round((opts.principalSol ?? 0.1) * LAMPORTS_PER_SOL));
   const leagueId = BigInt.asUintN(64, BigInt(Date.now()) * 1000n + BigInt(Math.floor(Math.random() * 1000)));
   const division = divisionPda(leagueId);
 
-  // Top 3 on-chain: o usuário ocupa sua posição real se terminou no G-3; o resto são bots.
-  // Bots: com a patrocinadora, as chaves ficam no servidor; com a carteira do usuário, são efêmeras.
-  const local = payer.bots ? [] : [Keypair.generate(), Keypair.generate(), Keypair.generate()];
-  const botKeys = payer.bots ?? local.map((k) => k.publicKey);
+  // Bots: com a patrocinadora, as chaves ficam no servidor (todos os clubes da liga depositam);
+  // sem ela, 3 chaves efêmeras do navegador.
+  const local = house.bots ? [] : [Keypair.generate(), Keypair.generate(), Keypair.generate()];
+  const botKeys = (house.bots ?? local.map((k) => k.publicKey)).slice(0, Math.max(2, (opts.clubs ?? 20) - 1));
   const winners: PublicKey[] = [];
   let b = 0;
   for (let pos = 1; pos <= 3; pos++) winners.push(pos === userRank ? payer.publicKey : botKeys[b++]!);
-  const usedBots = botKeys.slice(0, b);
-  const usedLocal = local.slice(0, b);
-  const owners = [payer.publicKey, ...usedBots];
+  const owners = [payer.publicKey, ...botKeys];
+  const chunk = <T,>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
-  // Yield simulado de uma fonte tipo JitoSOL (~7% a.a.) sobre o principal total, pelos 38 dias.
-  const apy = opts.apy ?? 0.07;
-  const days = opts.days ?? 38;
-  const yieldLamports = BigInt(Math.max(10_000, Math.round(Number(principal) * owners.length * apy * (days / 365))));
-
+  // 1. Cofre + depósitos (os bots em lotes, para caber no limite de tamanho da transação).
   const now = BigInt(Math.floor(Date.now() / 1000));
-  const tx1 = new Transaction().add(
-    ixCreateLeague(payer.publicKey, leagueId, 0, principal, 20, now - 60n),
-    ...owners.map((o) => ixDeposit(payer.publicKey, division, o)),
-    ixAccrueYield(payer.publicKey, division, yieldLamports),
-  );
-  const s1 = await payer.send(conn, tx1, []);
+  const create = ixCreateLeague(house.publicKey, leagueId, 0, principal, MAX_PLAYERS, now - 60n);
+  const userDeposit = ixDeposit(split ? payer.publicKey : house.publicKey, division, payer.publicKey);
+  const batches = chunk(botKeys, 9);
+  let s1 = '';
+  for (let i = 0; i < batches.length; i++) {
+    const tx = new Transaction();
+    if (i === 0) tx.add(create);
+    batches[i]!.forEach((o) => tx.add(ixDeposit(house.publicKey, division, o)));
+    if (!split && i === batches.length - 1) tx.add(userDeposit);
+    s1 = await house.send(conn, tx, []);
+  }
+  if (split) s1 = await payer.send(conn, new Transaction().add(userDeposit), []);
   onStep('deposit', s1);
 
-  const s2 = await payer.send(conn, new Transaction().add(ixSettle(payer.publicKey, division, winners as [PublicKey, PublicKey, PublicKey])), []);
+  // 2. Empréstimo à financeira; 3. devolução com juros + settle, na mesma transação.
+  await house.send(conn, new Transaction().add(ixLend(house.publicKey, division)), []);
+  const s2 = await house.send(
+    conn,
+    new Transaction().add(ixRepay(house.publicKey, division), ixSettle(house.publicKey, division, winners as [PublicKey, PublicKey, PublicKey])),
+    [],
+  );
   onStep('settle', s2);
 
-  const playerInfos = await conn.getMultipleAccountsInfo(owners.map((o) => playerPda(division, o)), 'confirmed');
+  const [loanInfo, ...playerInfos] = await conn.getMultipleAccountsInfo([loanPda(division), ...owners.map((o) => playerPda(division, o))], 'confirmed');
+  const interest = loanInfo ? Number(loanInfo.data.readBigUInt64LE(8 + 32 + 8)) : 0;
   const prizes = playerInfos.map((info) => (info ? Number(info.data.readBigUInt64LE(8 + 32 + 32 + 8)) : 0));
   const rent = await conn.getMinimumBalanceForRentExemption(PLAYER_SPACE);
 
-  const tx3 = new Transaction();
-  owners.forEach((o) => tx3.add(ixWithdraw(o, division)));
-  usedBots.forEach((k, i) => {
+  // 4. Saques: o do usuário e os dos bots, que devolvem tudo à patrocinadora.
+  const botOut = (k: PublicKey, i: number) => {
     const back = Number(principal) + prizes[i + 1]! + (playerInfos[i + 1]?.lamports ?? rent);
-    tx3.add(SystemProgram.transfer({ fromPubkey: k, toPubkey: payer.publicKey, lamports: back }));
-  });
-  const s3 = await payer.send(conn, tx3, usedLocal);
+    return [ixWithdraw(k, division), SystemProgram.transfer({ fromPubkey: k, toPubkey: house.publicKey, lamports: back })];
+  };
+  let s3: string;
+  if (split) {
+    s3 = await payer.send(conn, new Transaction().add(ixWithdraw(payer.publicKey, division)), []);
+    for (const part of chunk(botKeys.map((k, i) => [k, i] as const), 5)) await house.send(conn, new Transaction().add(...part.flatMap(([k, i]) => botOut(k, i))), []);
+  } else if (local.length) {
+    s3 = await payer.send(conn, new Transaction().add(ixWithdraw(payer.publicKey, division), ...botKeys.flatMap(botOut)), local);
+  } else {
+    const parts = chunk(botKeys.map((k, i) => [k, i] as const), 5);
+    s3 = await house.send(conn, new Transaction().add(ixWithdraw(payer.publicKey, division)), []);
+    for (const part of parts) await house.send(conn, new Transaction().add(...part.flatMap(([k, i]) => botOut(k, i))), []);
+  }
   onStep('withdraw', s3);
 
-  const y = Number(yieldLamports);
+  const y = interest;
   const first = Math.floor((y * 4000) / 10_000);
   const second = Math.floor((y * 2200) / 10_000);
   const third = Math.floor((y * 1300) / 10_000);

@@ -305,6 +305,89 @@
       "args": []
     },
     {
+      "name": "init_reserve",
+      "docs": [
+        "Cria a financeira simulada (uma vez): juros de `apy_bps` ao ano por `term_months` meses."
+      ],
+      "discriminator": [
+        138,
+        245,
+        71,
+        225,
+        153,
+        4,
+        3,
+        43
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "reserve",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  110,
+                  100,
+                  105,
+                  110,
+                  103,
+                  95,
+                  114,
+                  101,
+                  115,
+                  101,
+                  114,
+                  118,
+                  101
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "apy_bps",
+          "type": "u16"
+        },
+        {
+          "name": "term_months",
+          "type": "u8"
+        }
+      ]
+    },
+    {
       "name": "initialize",
       "docs": [
         "Cria a Config e o WorldCupVault (uma vez)."
@@ -377,6 +460,213 @@
           "type": "pubkey"
         }
       ]
+    },
+    {
+      "name": "lend",
+      "docs": [
+        "A liga empresta o principal depositado à financeira."
+      ],
+      "discriminator": [
+        89,
+        34,
+        75,
+        168,
+        122,
+        47,
+        185,
+        45
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "division"
+          ]
+        },
+        {
+          "name": "division",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  118,
+                  105,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "division.league_id",
+                "account": "DivisionVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "reserve",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  110,
+                  100,
+                  105,
+                  110,
+                  103,
+                  95,
+                  114,
+                  101,
+                  115,
+                  101,
+                  114,
+                  118,
+                  101
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "loan",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  111,
+                  97,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "division"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "repay",
+      "docs": [
+        "A financeira devolve principal + juros ao cofre da liga."
+      ],
+      "discriminator": [
+        234,
+        103,
+        67,
+        82,
+        208,
+        234,
+        219,
+        166
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "signer": true
+        },
+        {
+          "name": "division",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  118,
+                  105,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "division.league_id",
+                "account": "DivisionVault"
+              }
+            ]
+          },
+          "relations": [
+            "loan"
+          ]
+        },
+        {
+          "name": "reserve",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  101,
+                  110,
+                  100,
+                  105,
+                  110,
+                  103,
+                  95,
+                  114,
+                  101,
+                  115,
+                  101,
+                  114,
+                  118,
+                  101
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "loan",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  108,
+                  111,
+                  97,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "division"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
     },
     {
       "name": "settle",
@@ -704,6 +994,32 @@
       ]
     },
     {
+      "name": "LendingReserve",
+      "discriminator": [
+        95,
+        10,
+        178,
+        205,
+        157,
+        109,
+        5,
+        245
+      ]
+    },
+    {
+      "name": "Loan",
+      "discriminator": [
+        20,
+        195,
+        70,
+        117,
+        165,
+        227,
+        182,
+        1
+      ]
+    },
+    {
       "name": "Player",
       "discriminator": [
         205,
@@ -880,6 +1196,84 @@
           {
             "name": "withdrawn_count",
             "type": "u8"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "LendingReserve",
+      "docs": [
+        "Financeira simulada: recebe o principal das ligas e devolve principal + juros (apy × prazo)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "apy_bps",
+            "docs": [
+              "Juros ao ano, em basis points (700 = 7%)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "term_months",
+            "docs": [
+              "Prazo de cada empréstimo, em meses (2 = 2/12 avos do ano)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "total_lent",
+            "docs": [
+              "Principal emprestado em aberto: reservado, nunca paga juros."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "total_interest_paid",
+            "type": "u64"
+          },
+          {
+            "name": "loans",
+            "type": "u64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Loan",
+      "docs": [
+        "Empréstimo de uma liga à financeira."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "division",
+            "type": "pubkey"
+          },
+          {
+            "name": "principal",
+            "type": "u64"
+          },
+          {
+            "name": "interest",
+            "docs": [
+              "Juros previstos no lend; depois do repay, os juros efetivamente pagos."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "repaid",
+            "type": "bool"
           },
           {
             "name": "bump",

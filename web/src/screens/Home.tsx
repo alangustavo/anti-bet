@@ -68,6 +68,11 @@ function WorldCupVaultCard() {
       <div className="amount mt8">
         {lamports === null ? <span className="skeleton" style={{ display: 'inline-block', width: 180, height: 40 }} /> : <AnimatedNumber value={sol(lamports)} format={(v) => `◎ ${v.toFixed(6)}`} />}
       </div>
+      {lamports !== null && (
+        <div className="small mono gold" style={{ marginTop: 4 }}>
+          {t.home.vaultUsd(`US$ ${Math.round(sol(lamports) * 1000).toLocaleString('en-US')}`)}
+        </div>
+      )}
       <p className="muted small" style={{ margin: '6px 0 10px', maxWidth: 270 }}>
         {t.home.vaultText1} <b style={{ color: 'var(--ice)' }}>{t.home.vaultStrong}</b> {t.home.vaultText2}
       </p>

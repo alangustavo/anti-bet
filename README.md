@@ -3,7 +3,8 @@
 **Zero-loss crypto fantasy football on Solana.** Instead of betting, you lock savings, pick a squad of real crypto assets and play a 38-round league scored by real CoinGecko market data. The winners split the yield. **Everyone, including last place, withdraws 100% of their principal.**
 
 **Live app:** https://antibet.jornadio.com. It is a mobile-first PWA on Solana devnet, in English and Portuguese.
-<!-- VIDEO: replace with the demo video link -->
+
+**Demo video (2:19):** https://youtu.be/-sSFXgz_Cac · **45-second pitch:** https://youtu.be/7MNwuN1j51M
 
 Built for the **Long Tail hackathon (CoinGecko API × Superteam on Solana)**, from scratch, in December 2026.
 

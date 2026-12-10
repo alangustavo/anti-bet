@@ -224,6 +224,46 @@ test('dossiê: curva de capital, drawdown e acertos por tipo e direção', async
   assert.equal(meme.hits, 4);
 });
 
+test('moedas da temporada: melhor sentido, dias de acerto e lado da liga', async () => {
+  const { assetEdges } = await import('../src/index.ts');
+  const a = team('a');
+  const b = team('b');
+  b.picks.find((p) => p.assetId === 'f1')!.side = 'short';
+  const days = [
+    { ...flat(IDS, 0.01), f1: -0.1 },
+    { ...flat(IDS, 0.01), f1: -0.1 },
+    { ...flat(IDS, 0.01), f1: 0.05 },
+  ];
+  const edges = assetEdges(days, [a, b]);
+  const f1 = edges.find((e) => e.assetId === 'f1')!;
+  assert.equal(f1.bestSide, 'short');
+  assert.ok(Math.abs(f1.shortReturn - (1.1 * 1.1 * 0.95 - 1)) < 1e-12);
+  assert.ok(Math.abs(f1.longReturn - (0.9 * 0.9 * 1.05 - 1)) < 1e-12);
+  assert.equal(f1.bestDays, 2);
+  assert.equal(f1.days, 3);
+  assert.equal(f1.coachesRight, 1);
+  assert.equal(f1.coachesWrong, 1);
+  assert.equal(edges[0]!.assetId, 'f1'); // o short de f1 (+15%) supera os longs de +3%
+  for (let i = 1; i < edges.length; i++) assert.ok(edges[i - 1]!.bestReturn >= edges[i]!.bestReturn);
+});
+
+test('consistência e padrões dos melhores técnicos', async () => {
+  const { coachDossier, pickPatterns, shortShare } = await import('../src/index.ts');
+  const steady = coachDossier(team('a'), [flat(IDS, 0.01), flat(IDS, 0.012), flat(IDS, 0.011)], () => 'x');
+  const wild = coachDossier(team('b'), [flat(IDS, 0.05), flat(IDS, -0.04), flat(IDS, 0.03)], () => 'x');
+  assert.ok(steady.consistency > wild.consistency);
+  const a = team('a');
+  const b = team('b');
+  const c = team('c');
+  a.picks.find((p) => p.assetId === 'f1')!.side = 'short';
+  b.picks.find((p) => p.assetId === 'f1')!.side = 'short';
+  const pats = pickPatterns([a, b], [c]);
+  assert.deepEqual(pats[0], { assetId: 'f1', side: 'short', topCount: 2, topShare: 1, restShare: 0 });
+  const gk = pats.find((p) => p.assetId === 'gk')!;
+  assert.equal(gk.restShare, 1);
+  assert.ok(Math.abs(shortShare([a]) - 0.1) < 1e-12);
+});
+
 test('Copa do Dia: chave 1x8/4x5/2x7/3x6, sempre há campeão e o prêmio fecha', async () => {
   const { dayCup, dayCupPrizes, playCupTie } = await import('../src/index.ts');
   const seeds = Array.from({ length: 8 }, (_, i) => team(`c${i}`, 'f1', `c${i}-`));

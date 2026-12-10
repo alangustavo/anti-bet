@@ -1,7 +1,10 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  assetEdges,
   botLineup,
+  pickPatterns,
+  shortShare,
   coachDossier,
   dayCup,
   dayCupPrizes,
@@ -10,6 +13,7 @@ import {
   SPONSORSHIP,
   type CupStage,
   type CupTie,
+  type AssetEdge,
   type DayCupResult,
   type Dossier,
   type Lineup,
@@ -19,7 +23,7 @@ import {
 import { useGame } from '../lib/store';
 import { useI18n } from '../lib/i18n';
 import { ALL_COACHES, fmtPct, leagueOf, toPool, USER_CLUB } from '../lib/squad';
-import { buildSeason } from '../lib/season';
+import { buildSeason, type SeasonData } from '../lib/season';
 import { loadCategories, type Category } from '../lib/categories';
 import { intradaySeries, pool, type Asset } from '../lib/market';
 import { CgCredit, Crest, rise, Sheet, Sparkline, stagger } from '../components/ui';
@@ -380,11 +384,13 @@ function CoachesTab({
   onOpen: (id: string) => void;
 }) {
   const { t, club } = useI18n();
-  const [sort, setSort] = useState<'return' | 'points'>('return');
+  const [sort, setSort] = useState<'return' | 'points' | 'consistency'>('return');
   const ids = ALL_COACHES.filter((id) => dossiers[id]).sort((a, b) =>
     sort === 'points'
       ? (points[b] ?? -1) - (points[a] ?? -1) || dossiers[b]!.totalReturn - dossiers[a]!.totalReturn
-      : dossiers[b]!.totalReturn - dossiers[a]!.totalReturn,
+      : sort === 'consistency'
+        ? dossiers[b]!.consistency - dossiers[a]!.consistency
+        : dossiers[b]!.totalReturn - dossiers[a]!.totalReturn,
   );
   return (
     <div className="card">
@@ -392,7 +398,9 @@ function CoachesTab({
       <div className="row" style={{ gap: 6, marginBottom: 10 }}>
         <button className={`chip ${sort === 'return' ? 'lime' : ''}`} onClick={() => setSort('return')}>{t.sponsor.sortReturn}</button>
         <button className={`chip ${sort === 'points' ? 'lime' : ''}`} onClick={() => setSort('points')}>{t.sponsor.sortPoints}</button>
+        <button className={`chip ${sort === 'consistency' ? 'lime' : ''}`} onClick={() => setSort('consistency')}>{t.sponsor.sortConsistency}</button>
       </div>
+      {sort === 'consistency' && <p className="small muted" style={{ margin: '0 0 10px' }}>{t.sponsor.consistencyText}</p>}
       <div className="stack" style={{ gap: 6 }}>
         {ids.map((id, i) => {
           const d = dossiers[id]!;
@@ -418,6 +426,11 @@ function CoachesTab({
                   <LeagueTag id={id} />
                   {points[id] !== undefined && <span className="mono" style={{ whiteSpace: 'nowrap' }}>{points[id]} {t.sponsor.pts}</span>}
                   <span className={`mono ${d.totalReturn >= 0 ? 'up' : 'down'}`} style={{ whiteSpace: 'nowrap' }}>{fmtPct(d.totalReturn)}</span>
+                  {sort === 'consistency' && (
+                    <span className="mono" style={{ whiteSpace: 'nowrap' }}>
+                      · {t.sponsor.consistencyShort} {d.consistency.toFixed(2)} · {d.positiveDays}/{d.days} {t.sponsor.upDays}
+                    </span>
+                  )}
                 </span>
               </span>
               <span className="small" style={{ whiteSpace: 'nowrap' }}>{isMe ? '👀' : open ? <span className="lime">{t.sponsor.contracted}</span> : '🔒'}</span>
@@ -490,9 +503,193 @@ function ConsensusList({ title, rows, color, max }: { title: string; rows: Conse
   );
 }
 
-function LeagueTab({ today, cats, sponsor }: { today: Record<string, Lineup>; cats: Map<string, Category> | null; sponsor: ReturnType<typeof useContracts> }) {
+function EdgeList({ edges }: { edges: AssetEdge[] }) {
+  const { t } = useI18n();
+  const { byId } = useGame();
+  const [all, setAll] = useState(false);
+  const [side, setSide] = useState<'all' | 'long' | 'short'>('all');
+  const rows = edges.filter((e) => byId.has(e.assetId) && (side === 'all' || e.bestSide === side));
+  const shown = all ? rows : rows.slice(0, 10);
+  const max = Math.max(...rows.map((e) => e.bestReturn), 1e-4);
+  return (
+    <div className="stack" style={{ gap: 6 }}>
+      <div className="row" style={{ gap: 6, marginBottom: 4 }}>
+        {(['all', 'long', 'short'] as const).map((k) => (
+          <button key={k} className={`chip ${side === k ? (k === 'short' ? 'red' : 'lime') : ''}`} onClick={() => (haptic.tap(), setSide(k))}>
+            {k === 'all' ? t.sponsor.edgeAllSides : k === 'long' ? `▲ ${t.common.long}` : `▼ ${t.common.short}`} ({edges.filter((e) => byId.has(e.assetId) && (k === 'all' || e.bestSide === k)).length})
+          </button>
+        ))}
+      </div>
+      {shown.map((e, i) => {
+        const a = byId.get(e.assetId)!;
+        const short = e.bestSide === 'short';
+        const inLeague = e.coachesRight + e.coachesWrong;
+        return (
+          <div className="edge" key={e.assetId}>
+            <span className="rank">{i + 1}</span>
+            <img src={a.image} alt="" />
+            <span style={{ minWidth: 0 }}>
+              <span className="row" style={{ gap: 6 }}>
+                <b style={{ color: 'var(--ice)' }}>{a.symbol}</b>
+                <SideTag short={short} />
+                <b className={`mono ${e.bestReturn >= 0 ? 'up' : 'down'}`}>{fmtPct(e.bestReturn, 1)}</b>
+              </span>
+              <div className="cbar">
+                <motion.div
+                  style={{ background: short ? 'var(--red)' : 'var(--lime)' }}
+                  initial={{ width: 0 }}
+                  animate={{ width: `${(Math.max(e.bestReturn, 0) / max) * 100}%` }}
+                  transition={{ delay: Math.min(i, 12) * 0.04, type: 'spring', stiffness: 90, damping: 16 }}
+                />
+              </div>
+              <span className="small muted">
+                {t.sponsor.edgeDays(e.bestDays, e.days)} · {inLeague ? t.sponsor.edgeLeague(e.coachesRight, e.coachesWrong) : t.sponsor.edgeNobody}
+                {inLeague > 0 && (
+                  <>
+                    {' '}· {e.leagueContribution >= 0 ? t.sponsor.edgeGained : t.sponsor.edgeLost}{' '}
+                    <span className={e.leagueContribution >= 0 ? 'up' : 'down'}>{fmtPct(e.leagueContribution, 1)}</span>
+                  </>
+                )}
+              </span>
+            </span>
+          </div>
+        );
+      })}
+      {rows.length > 10 && (
+        <button className="chip" style={{ alignSelf: 'center' }} onClick={() => setAll((v) => !v)}>
+          {all ? t.sponsor.edgeLess : t.sponsor.edgeAll(rows.length)}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function PatternsCard({ dossiers, season, edges }: { dossiers: Record<string, Dossier>; season: SeasonData; edges: AssetEdge[] }) {
+  const { t, club } = useI18n();
+  const { byId } = useGame();
+  const ids = Object.keys(season.lineups).filter((id) => leagueOf(id) === 1 && dossiers[id]);
+  const ranked = [...ids].sort((a, b) => dossiers[b]!.consistency - dossiers[a]!.consistency);
+  // Só entra quem teve consistência acima de zero: ganhou em média, não apenas "oscilou menos".
+  const top = ranked.filter((id) => dossiers[id]!.consistency > 0).slice(0, 5);
+  const N = top.length;
+  const rest = ranked.filter((id) => !top.includes(id));
+  const topL = top.map((id) => season.lineups[id]!);
+  const restL = rest.map((id) => season.lineups[id]!);
+  const pats = pickPatterns(topL, restL).filter((p) => byId.has(p.assetId)).slice(0, 8);
+  const edgeOf = new Map(edges.map((e) => [e.assetId, e]));
+  const avg = (xs: string[], f: (d: Dossier) => number) => (xs.length ? xs.reduce((s, id) => s + f(dossiers[id]!), 0) / xs.length : 0);
+  const cmp = [
+    { label: t.sponsor.patReturn, a: fmtPct(avg(top, (d) => d.totalReturn), 1), b: fmtPct(avg(rest, (d) => d.totalReturn), 1) },
+    { label: t.sponsor.patDrawdown, a: fmtPct(avg(top, (d) => d.maxDrawdown), 1), b: fmtPct(avg(rest, (d) => d.maxDrawdown), 1) },
+    { label: t.sponsor.patShort, a: `${Math.round(shortShare(topL) * 100)}%`, b: `${Math.round(shortShare(restL) * 100)}%` },
+  ];
+  const warning = (
+    <div className="tip">
+      <span>⚠️</span>
+      <span>{t.sponsor.patWarning(season.returns.length)}</span>
+    </div>
+  );
+  if (!N)
+    return (
+      <div className="stack" style={{ gap: 14 }}>
+        <p className="small muted" style={{ margin: 0 }}>{t.sponsor.patNone}</p>
+        {warning}
+      </div>
+    );
+  return (
+    <div className="stack" style={{ gap: 14 }}>
+      {N < 5 && <p className="small muted" style={{ margin: 0 }}>{t.sponsor.patFew(N)}</p>}
+      <div className="stack" style={{ gap: 5 }}>
+        {top.map((id, i) => {
+          const d = dossiers[id]!;
+          return (
+            <div key={id} className="row between small" style={{ padding: '6px 8px', borderRadius: 10, background: 'rgba(255,255,255,.04)' }}>
+              <span className="row" style={{ gap: 8, minWidth: 0 }}>
+                <span className="muted">{i + 1}</span>
+                <Crest club={id} size={24} />
+                <b style={{ color: 'var(--ice)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{club(id)}</b>
+              </span>
+              <span className="mono" style={{ whiteSpace: 'nowrap' }}>
+                {d.consistency.toFixed(2)} · {d.positiveDays}/{d.days} · <span className={d.totalReturn >= 0 ? 'up' : 'down'}>{fmtPct(d.totalReturn, 1)}</span>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      <div>
+        <div className="eyebrow">{t.sponsor.patCompare(N)}</div>
+        <div className="stack mt8" style={{ gap: 4 }}>
+          <div className="row between small muted">
+            <span />
+            <span className="row" style={{ gap: 18 }}>
+              <span>{t.sponsor.patTop(N)}</span>
+              <span>{t.sponsor.patRest}</span>
+            </span>
+          </div>
+          {cmp.map((r) => (
+            <div key={r.label} className="row between small">
+              <span>{r.label}</span>
+              <span className="row mono" style={{ gap: 18 }}>
+                <b style={{ color: 'var(--ice)', minWidth: 70, textAlign: 'right' }}>{r.a}</b>
+                <span style={{ minWidth: 70, textAlign: 'right' }}>{r.b}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <div className="eyebrow">{t.sponsor.patPicks}</div>
+        <p className="small muted" style={{ margin: '4px 0 8px' }}>{t.sponsor.patPicksText}</p>
+        {pats.length === 0 && <span className="small muted">—</span>}
+        <div className="stack" style={{ gap: 6 }}>
+          {pats.map((p) => {
+            const a = byId.get(p.assetId)!;
+            const e = edgeOf.get(p.assetId);
+            const res = e ? (p.side === 'long' ? e.longReturn : e.shortReturn) : undefined;
+            return (
+              <div key={p.assetId + p.side} className="edge">
+                <span />
+                <img src={a.image} alt="" />
+                <span style={{ minWidth: 0 }}>
+                  <span className="row" style={{ gap: 6 }}>
+                    <b style={{ color: 'var(--ice)' }}>{a.symbol}</b>
+                    <SideTag short={p.side === 'short'} />
+                    {res !== undefined && <b className={`mono ${res >= 0 ? 'up' : 'down'}`}>{fmtPct(res, 1)}</b>}
+                  </span>
+                  <span className="small muted">{t.sponsor.patShare(p.topCount, N, Math.round(p.restShare * 100))}</span>
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      {warning}
+    </div>
+  );
+}
+
+function LeagueTab({
+  today,
+  cats,
+  sponsor,
+  season,
+  dossiers,
+}: {
+  today: Record<string, Lineup>;
+  cats: Map<string, Category> | null;
+  sponsor: ReturnType<typeof useContracts>;
+  season: SeasonData;
+  dossiers: Record<string, Dossier>;
+}) {
   const { t, lang } = useI18n();
   const { byId, notify } = useGame();
+  const edges = useMemo(
+    () => assetEdges(season.returns, Object.entries(season.lineups).filter(([id]) => leagueOf(id) === 1).map(([, l]) => l)),
+    [season],
+  );
+  const best = edges.find((e) => byId.has(e.assetId));
   const league = useMemo(() => Object.entries(today).filter(([id]) => leagueOf(id) === 1).map(([, l]) => l), [today]);
   const board = useMemo(() => consensus(league, byId), [league, byId]);
   const max = Math.max(...board.longs.map((r) => r.score), ...board.shorts.map((r) => r.score), 1e-4);
@@ -534,6 +731,58 @@ function LeagueTab({ today, cats, sponsor }: { today: Record<string, Lineup>; ca
           >
             {t.sponsor.sign(usd(LEAGUE_PRICE))}
           </button>
+        )}
+      </div>
+
+      <div className="card glow">
+        <div className="row between">
+          <h3>{t.sponsor.edgeTitle}</h3>
+          <span className="chip gold">{t.sponsor.edgeRounds(season.returns.length)}</span>
+        </div>
+        <p className="small muted" style={{ margin: '6px 0 14px' }}>{t.sponsor.edgeText}</p>
+        {sponsor.contracts.league ? (
+          <>
+            {best && (
+              <div className="tip" style={{ marginBottom: 12 }}>
+                <span>💡</span>
+                <span>{t.sponsor.edgeHeadline(byId.get(best.assetId)!.symbol, best.bestSide === 'short', fmtPct(best.bestReturn, 1))}</span>
+              </div>
+            )}
+            <EdgeList edges={edges} />
+          </>
+        ) : (
+          <Locked
+            title={t.sponsor.locked}
+            text={t.sponsor.leagueText}
+            cta={t.sponsor.sign(usd(LEAGUE_PRICE))}
+            onSign={() => {
+              haptic.goal();
+              sponsor.signLeague();
+              notify(t.sponsor.signedLeague);
+            }}
+          />
+        )}
+      </div>
+
+      <div className="card glow">
+        <div className="row between">
+          <h3>{t.sponsor.patTitle}</h3>
+          <span className="chip gold">{t.sponsor.edgeRounds(season.returns.length)}</span>
+        </div>
+        <p className="small muted" style={{ margin: '6px 0 14px' }}>{t.sponsor.patText}</p>
+        {sponsor.contracts.league ? (
+          <PatternsCard dossiers={dossiers} season={season} edges={edges} />
+        ) : (
+          <Locked
+            title={t.sponsor.locked}
+            text={t.sponsor.leagueText}
+            cta={t.sponsor.sign(usd(LEAGUE_PRICE))}
+            onSign={() => {
+              haptic.goal();
+              sponsor.signLeague();
+              notify(t.sponsor.signedLeague);
+            }}
+          />
         )}
       </div>
 
@@ -871,7 +1120,7 @@ export default function Sponsor() {
           <AnimatePresence mode="wait">
             <motion.div key={tab} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}>
               {tab === 'coaches' && <CoachesTab dossiers={dossiers} points={points} sponsor={sponsor} onOpen={setOpen} />}
-              {tab === 'league' && <LeagueTab today={today} cats={cats} sponsor={sponsor} />}
+              {tab === 'league' && <LeagueTab today={today} cats={cats} sponsor={sponsor} season={season} dossiers={dossiers} />}
               {tab === 'cup' && <CupTab dossiers={dossiers} today={today} />}
             </motion.div>
           </AnimatePresence>

@@ -3,7 +3,7 @@
 // assinada, o primeiro depósito vira uma transação real no devnet (cofres de entrada da Temporada 1).
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
-import { coachDossier, DIVISION_ORDER, DIVISIONS, fundedUpTo, LEAGUE } from '@engine';
+import { coachDossier, DIVISION_ORDER, DIVISIONS, fundedUpTo, SEASON } from '@engine';
 import { useGame } from '../lib/store';
 import { useI18n } from '../lib/i18n';
 import { fmtPct, USER_CLUB } from '../lib/squad';
@@ -85,7 +85,8 @@ export function DepositCard() {
   const amounts: readonly number[] = real ? ENTRY_TIERS.map((x) => x.usd) : AMOUNTS;
   const pick = amounts.includes(amount) ? amount : 50;
   const top = fundedUpTo(pick);
-  const seasonYield = pick * APY * (LEAGUE.rounds / 365);
+  // Rendimento sobre a janela da temporada: 54 rodadas + 4 dias de mata-mata + liquidação.
+  const seasonYield = pick * APY * ((SEASON.rounds + SEASON.playoffDays + 1) / 365);
   const tier = ENTRY_TIERS.find((x) => x.usd === pick);
   const vault = chain.vaults.find((v) => v.usd === pick);
   const lowBalance = real && tier && chain.balance !== null && chain.balance < tier.lamports + FEE_MARGIN;
@@ -251,7 +252,7 @@ const THEMES: Record<string, string | null> = {
   l1: 'layer-1',
   general: null,
 };
-const DURATIONS = [7, 14, 30, 38];
+const DURATIONS = [7, 14, 30, 58];
 const SIZES = [8, 12, 20];
 const PRIZES = [250, 1000, 5000];
 /** 70% do prêmio vai para o pódio; 20% plataforma; 10% Mundial (padrão aprovado). */

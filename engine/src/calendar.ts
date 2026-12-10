@@ -3,7 +3,7 @@ import { ROUND_CLOSE_UTC_HOUR, SEASON, WORLD_CUP_RULES } from './rules.ts';
 /**
  * Calendário anual (UTC):
  * - 5 temporadas, travando no dia 10 de jan/mar/mai/jul/set (fora da virada do ano). Cada uma
- *   tem 28 clubes e 54 rodadas diárias; o principal fica travado na janela de ~60 dias até a
+ *   tem 28 clubes, 54 rodadas diárias e um mata-mata final do G-4 em 4 dias; o principal fica travado na janela de ~60 dias até a
  *   próxima trava, e pode ser sacado após a liquidação ou seguir para a temporada seguinte;
  * - rodadas fecham à 00:00 UTC: a escalação salva até lá joga a rodada daquele dia;
  * - de 10/nov em diante, no lugar de uma 6ª temporada: Mundial, com os 32 melhores do ano
@@ -18,9 +18,11 @@ export interface SeasonWindow {
   index: number;
   /** Dia do travamento e da 1ª rodada (00:00 UTC). */
   lock: Date;
-  /** Dia da última rodada. */
+  /** Dia da última rodada dos pontos corridos. */
   lastRound: Date;
-  /** Apuração dos prêmios (settle on-chain): dia seguinte à última rodada. */
+  /** Mata-mata final do G-4: semifinais (2 dias) e final (2 dias). */
+  playoff: { semis: { start: Date; end: Date }; final: { start: Date; end: Date } };
+  /** Apuração dos prêmios (settle on-chain): dia seguinte à final. */
   settle: Date;
   /** Fim da janela de trava: próxima trava (ou o início do Mundial). */
   windowEnd: Date;
@@ -43,7 +45,10 @@ export function seasonCalendar(year: number): {
   const wcStart = utc(year, CALENDAR.worldCupStartMonth, SEASON.lockDay);
   const seasons = starts.map((lock, i) => {
     const lastRound = new Date(lock.getTime() + (SEASON.rounds - 1) * DAY);
-    return { index: i + 1, lock, lastRound, settle: new Date(lastRound.getTime() + DAY), windowEnd: starts[i + 1] ?? wcStart };
+    const at = (days: number) => new Date(lastRound.getTime() + days * DAY);
+    const leg = SEASON.playoff.legs;
+    const playoff = { semis: { start: at(1), end: at(leg) }, final: { start: at(leg + 1), end: at(2 * leg) } };
+    return { index: i + 1, lock, lastRound, playoff, settle: at(SEASON.playoffDays + 1), windowEnd: starts[i + 1] ?? wcStart };
   });
   const ids: WorldCupStage['id'][] = ['r32', 'r16', 'qf', 'sf', 'final'];
   const stages = ids.map((id, i) => {

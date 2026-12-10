@@ -28,8 +28,9 @@ export const LEAGUE = {
 
 /**
  * Formato oficial da temporada (calendário anual): 28 clubes em turno e returno = 54 rodadas
- * diárias, dentro de uma janela de ~60 dias de trava. O Modo Demo usa LEAGUE (20 clubes, 38
- * rodadas) como prévia compacta da Série D.
+ * diárias, depois um mata-mata final do G-4 (semifinais e final, ida e volta, 1 dia por jogo):
+ * 58 dias de jogo + 1 de liquidação, preenchendo a janela de trava de 59–62 dias. O Modo Demo
+ * usa LEAGUE (20 clubes, 38 rodadas) como prévia compacta da Série D.
  */
 export const SEASON = {
   clubs: 28,
@@ -40,6 +41,10 @@ export const SEASON = {
   lockDays: 60,
   promoted: 4,
   relegated: 5,
+  /** Mata-mata final: 1º × 4º e 2º × 3º, depois a final; cada confronto em 2 dias (retorno acumulado). */
+  playoff: { teams: 4, legs: 2 },
+  /** Dias de jogo do mata-mata final (semifinais + final). */
+  playoffDays: 4,
 } as const;
 
 /** Rodadas (e escalações) fecham à 00:00 UTC: o que estiver salvo até lá joga a rodada seguinte. */

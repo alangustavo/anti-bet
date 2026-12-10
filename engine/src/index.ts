@@ -12,3 +12,4 @@ export * from './divisions.ts';
 export * from './calendar.ts';
 export * from './worldcup.ts';
 export * from './sponsored.ts';
+export * from './playoff.ts';

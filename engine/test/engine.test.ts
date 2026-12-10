@@ -300,7 +300,7 @@ test('acesso: G-3 sobe só com a poupança da divisão de cima; Z-4 cai; saque a
   assert.ok(!canJoinEntry(DIVISIONS.D.minLockedUsd - 0.01));
 });
 
-test('calendário: 5 temporadas travando no dia 10, 54 rodadas, e o Mundial no lugar da 6ª', async () => {
+test('calendário: 5 temporadas travando no dia 10, 54 rodadas + mata-mata final, e o Mundial no lugar da 6ª', async () => {
   const { seasonCalendar, calendarPhase, roundForLineup, SEASON } = await import('../src/index.ts');
   assert.equal(SEASON.rounds, 2 * (SEASON.clubs - 1));
   const c = seasonCalendar(2027);
@@ -308,7 +308,10 @@ test('calendário: 5 temporadas travando no dia 10, 54 rodadas, e o Mundial no l
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   assert.equal(iso(c.seasons[0]!.lock), '2027-01-10');
   assert.equal(iso(c.seasons[0]!.lastRound), '2027-03-04');
-  assert.equal(iso(c.seasons[0]!.settle), '2027-03-05');
+  assert.equal(iso(c.seasons[0]!.playoff.semis.start), '2027-03-05');
+  assert.equal(iso(c.seasons[0]!.playoff.final.end), '2027-03-08');
+  assert.equal(iso(c.seasons[0]!.settle), '2027-03-09');
+  assert.equal(iso(c.seasons[4]!.settle), '2027-11-07');
   assert.equal(iso(c.seasons[4]!.lock), '2027-09-10');
   assert.equal(iso(c.worldCup.start), '2027-11-10');
   assert.deepEqual(c.worldCup.stages.map((s) => iso(s.start)), ['2027-11-10', '2027-11-17', '2027-11-24', '2027-12-01', '2027-12-08']);
@@ -319,7 +322,14 @@ test('calendário: 5 temporadas travando no dia 10, 54 rodadas, e o Mundial no l
     assert.ok((s.windowEnd.getTime() - s.lock.getTime()) / 86_400_000 <= SEASON.lockDays + 2);
   }
   assert.equal(calendarPhase(new Date('2027-01-15T12:00:00Z')).phase, 'season');
-  assert.equal(calendarPhase(new Date('2027-03-07T12:00:00Z')).phase, 'settlement');
+  assert.equal(calendarPhase(new Date('2027-03-07T12:00:00Z')).phase, 'season'); // final em andamento
+  assert.equal(calendarPhase(new Date('2027-03-09T12:00:00Z')).phase, 'settlement');
+  // O formato cabe em todas as janelas, inclusive em ano bissexto: liquida antes da trava seguinte.
+  for (const y of [2027, 2028, 2029, 2030, 2031, 2032]) {
+    const k = seasonCalendar(y);
+    for (const s of k.seasons) assert.ok(s.settle < s.windowEnd, `${y} T${s.index}`);
+    assert.ok(k.seasons.at(-1)!.settle < k.worldCup.start);
+  }
   assert.equal(calendarPhase(new Date('2027-11-20T12:00:00Z')).phase, 'world_cup');
   const off = calendarPhase(new Date('2027-12-28T12:00:00Z'));
   assert.equal(off.phase, 'off_season');
@@ -392,4 +402,19 @@ test('liga patrocinada: ranking de rentabilidade e prêmio 70/20/10', async () =
   assert.equal(w.start.toISOString(), '2026-12-11T00:00:00.000Z');
   assert.equal(w.end.toISOString(), '2026-12-11T06:00:00.000Z');
   assert.equal(w.closes.length, 6);
+});
+
+test('mata-mata final: 1º×4º e 2º×3º, final, 3º é o semifinalista de melhor campanha', async () => {
+  const { seasonPlayoff, compound } = await import('../src/index.ts');
+  // Dias 0–1 semifinais, 2–3 final. 4º vence o 1º; 2º vence o 3º; na final o 4º vence o 2º.
+  const R: Record<string, number[]> = { a: [0.01, 0.0, 0, 0], b: [0.02, 0.01, 0.01, 0.0], c: [0.0, 0.0, 0, 0], d: [0.02, 0.0, 0.02, 0.01] };
+  const r = seasonPlayoff(['a', 'b', 'c', 'd'], (club, day) => R[club]![day]!);
+  assert.deepEqual(r.semis.map((t) => t.winner), ['d', 'b']);
+  assert.equal(r.final.winner, 'd');
+  assert.deepEqual(r.podium, ['d', 'b', 'a']); // 'a' (1º) e 'c' (3º) caíram: 'a' tem melhor campanha
+  assert.ok(Math.abs(r.final.homeRet - compound([0.02, 0.01])) < 1e-12);
+  // Empate no acumulado: passa quem fez a melhor campanha.
+  const t = seasonPlayoff(['a', 'b', 'c', 'd'], () => 0);
+  assert.deepEqual(t.podium, ['a', 'b', 'c']);
+  assert.throws(() => seasonPlayoff(['a', 'b', 'c'], () => 0));
 });

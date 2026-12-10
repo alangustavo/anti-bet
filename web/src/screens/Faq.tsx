@@ -13,7 +13,8 @@ const fmt = (d: Date, lang: Lang) => d.toLocaleDateString(lang === 'pt' ? 'pt-BR
 // Exemplo de rendimento para o FAQ (taxa ilustrativa de um empréstimo de USDC).
 const APY = 0.05;
 const DEPOSIT = 50;
-const perPlayer = DEPOSIT * APY * (SEASON.rounds / 365);
+const WINDOW_DAYS = SEASON.rounds + SEASON.playoffDays + 1;
+const perPlayer = DEPOSIT * APY * (WINDOW_DAYS / 365);
 const pool = perPlayer * SEASON.clubs;
 const money = (v: number, sep: string) => (Number.isInteger(v) ? String(v) : v.toFixed(2).replace('.', sep));
 const usd = (v: number) => `US$ ${money(v, ',')}`;
@@ -24,17 +25,18 @@ interface QA {
   a: string[];
 }
 
-const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitle: string; calNote: string; now: string; season: (n: number) => string; lock: string; last: string; settle: string; wc: string; wcStages: Record<string, string>; wcPrizes: string; entryOpen: string; faqTitle: string; faq: QA[]; back: string }> = {
+const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitle: string; calNote: string; now: string; season: (n: number) => string; lock: string; last: string; playoff: string; settle: string; wc: string; wcStages: Record<string, string>; wcPrizes: string; entryOpen: string; faqTitle: string; faq: QA[]; back: string }> = {
   pt: {
     eyebrow: 'Como funciona',
     title: 'O modelo do Anti-Bet',
     lead: 'Você trava uma poupança, escala um time de criptos e disputa só o rendimento. O principal volta inteiro no fim.',
     calTitle: `Calendário ${YEAR}`,
-    calNote: `5 temporadas de ${SEASON.clubs} times e ${SEASON.rounds} rodadas diárias, travando no dia ${SEASON.lockDay}. No lugar da 6ª temporada, o Mundial.`,
+    calNote: `5 temporadas de ${SEASON.clubs} times e ${SEASON.rounds} rodadas diárias + mata-mata final do G-4, travando no dia ${SEASON.lockDay}. No lugar da 6ª temporada, o Mundial.`,
     now: 'Hoje: pré-temporada (hackathon, Solana devnet)',
     season: (n) => `Temporada ${n}`,
     lock: 'Trava e 1ª rodada',
     last: 'Última rodada',
+    playoff: 'Mata-mata',
     settle: 'Liquidação e saque',
     wc: 'Mundial',
     wcStages: { r32: '16-avos', r16: 'Oitavas', qf: 'Quartas', sf: 'Semifinal', final: 'Final' },
@@ -55,9 +57,10 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
       {
         q: 'Como é a temporada?',
         a: [
-          `${SEASON.clubs} times em turno e returno: ${SEASON.rounds} rodadas, uma por dia. O principal fica travado na janela de ~${SEASON.lockDays} dias da temporada.`,
+          `${SEASON.clubs} times em turno e returno: ${SEASON.rounds} rodadas, uma por dia. Depois, o G-4 joga um mata-mata final: 1º × 4º e 2º × 3º nas semifinais, e a final. Cada confronto dura 2 dias e vale o retorno acumulado; empate favorece a melhor campanha.`,
+          `O pódio sai do mata-mata: campeão, vice e, em 3º, o semifinalista eliminado com a melhor campanha. São ${SEASON.rounds + SEASON.playoffDays} dias de jogo e a liquidação no dia seguinte, preenchendo toda a janela de trava até a próxima temporada (59 a 62 dias): o dinheiro rende o período inteiro e a disputa vale até o fim.`,
           `Divisões são faixas de poupança: Série D a partir de US$ ${DIVISIONS.D.minLockedUsd}, C de US$ ${DIVISIONS.C.minLockedUsd}, B de US$ ${DIVISIONS.B.minLockedUsd} e A de US$ ${DIVISIONS.A.minLockedUsd}.`,
-          `Sobem os ${SEASON.promoted} primeiros (se tiverem o saldo da divisão de cima) e caem os ${SEASON.relegated} últimos. Subir de liga é poupar mais: esse é o hábito que queremos criar.`,
+          `Acesso e rebaixamento seguem a tabela dos pontos corridos: sobem os ${SEASON.promoted} primeiros (se tiverem o saldo da divisão de cima) e caem os ${SEASON.relegated} últimos. Subir de liga é poupar mais: esse é o hábito que queremos criar.`,
           'Depois da liquidação, você saca 100% do principal ou deixa o dinheiro seguir para a próxima temporada.',
         ],
       },
@@ -81,7 +84,7 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
       {
         q: 'Quanto isso rende, na prática?',
         a: [
-          `Com ${usd(DEPOSIT)} a ${APY * 100}% ao ano, uma temporada de ${SEASON.rounds} dias rende cerca de ${usd(perPlayer)} por pessoa.`,
+          `Com ${usd(DEPOSIT)} a ${APY * 100}% ao ano, uma temporada (${WINDOW_DAYS} dias) rende cerca de ${usd(perPlayer)} por pessoa.`,
           `O prêmio fica interessante porque soma os juros de todos: numa liga de ${SEASON.clubs} pessoas com ${usd(DEPOSIT)} cada, são cerca de ${usd(pool)} por temporada, e o campeão leva 40%. Nas divisões de cima, com depósitos maiores, o prêmio cresce junto.`,
           'Por cima disso entram os prêmios das ligas patrocinadas e do Mundial, pagos por investidores e não pelos jogadores.',
         ],
@@ -128,11 +131,12 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
     title: 'The Anti-Bet model',
     lead: 'You lock savings, pick a squad of crypto assets and compete only for the yield. Your principal comes back in full.',
     calTitle: `${YEAR} calendar`,
-    calNote: `5 seasons of ${SEASON.clubs} clubs and ${SEASON.rounds} daily rounds, locking on day ${SEASON.lockDay}. The World Cup takes the place of a 6th season.`,
+    calNote: `5 seasons of ${SEASON.clubs} clubs and ${SEASON.rounds} daily rounds + a top-4 final knockout, locking on day ${SEASON.lockDay}. The World Cup takes the place of a 6th season.`,
     now: 'Today: pre-season (hackathon, Solana devnet)',
     season: (n) => `Season ${n}`,
     lock: 'Lock and round 1',
     last: 'Last round',
+    playoff: 'Knockout',
     settle: 'Settlement and withdrawal',
     wc: 'World Cup',
     wcStages: { r32: 'Round of 32', r16: 'Round of 16', qf: 'Quarter-finals', sf: 'Semi-finals', final: 'Final' },
@@ -153,9 +157,10 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
       {
         q: 'What does a season look like?',
         a: [
-          `${SEASON.clubs} clubs, home and away: ${SEASON.rounds} rounds, one per day. Your principal stays locked for the season’s ~${SEASON.lockDays}-day window.`,
+          `${SEASON.clubs} clubs, home and away: ${SEASON.rounds} rounds, one per day. Then the top 4 play a final knockout: 1st v 4th and 2nd v 3rd in the semi-finals, then the final. Each tie lasts 2 days on cumulative return; a draw goes to the better league record.`,
+          `The podium comes from the knockout: champion, runner-up and, in 3rd, the eliminated semi-finalist with the better league record. That is ${SEASON.rounds + SEASON.playoffDays} match days plus settlement the next day, filling the whole lock window until the next season (59 to 62 days): your money earns the full period and the race lasts to the end.`,
           `Divisions are savings tiers: Serie D from US$${DIVISIONS.D.minLockedUsd}, C from US$${DIVISIONS.C.minLockedUsd}, B from US$${DIVISIONS.B.minLockedUsd} and A from US$${DIVISIONS.A.minLockedUsd}.`,
-          `The top ${SEASON.promoted} go up (if they hold the next tier’s balance) and the bottom ${SEASON.relegated} go down. Moving up a league means saving more: that is the habit we want to build.`,
+          `Promotion and relegation follow the league table: the top ${SEASON.promoted} go up (if they hold the next tier’s balance) and the bottom ${SEASON.relegated} go down. Moving up a league means saving more: that is the habit we want to build.`,
           'After settlement you withdraw 100% of your principal or roll it into the next season.',
         ],
       },
@@ -179,7 +184,7 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
       {
         q: 'How much does it actually earn?',
         a: [
-          `With ${usdEn(DEPOSIT)} at ${APY * 100}% a year, a ${SEASON.rounds}-day season earns about ${usdEn(perPlayer)} per person.`,
+          `With ${usdEn(DEPOSIT)} at ${APY * 100}% a year, a season (${WINDOW_DAYS} days) earns about ${usdEn(perPlayer)} per person.`,
           `The prize matters because it pools everyone’s interest: a league of ${SEASON.clubs} people with ${usdEn(DEPOSIT)} each earns about ${usdEn(pool)} per season, and the champion takes 40%. Higher divisions hold bigger deposits, so their prizes grow too.`,
           'On top of that come the sponsored-league and World Cup prizes, paid by investors, not by players.',
         ],
@@ -251,7 +256,7 @@ export default function Faq() {
                 <b>{T.season(s.index)}</b>
                 {s.index === 1 && <span className="chip lime" style={{ marginLeft: 8, fontSize: 10 }}>{T.entryOpen}</span>}
                 <div className="small mono muted">
-                  {T.lock} {d(s.lock)} · {T.last} {d(s.lastRound)} · {T.settle} {d(s.settle)}
+                  {T.lock} {d(s.lock)} · {T.last} {d(s.lastRound)} · {T.playoff} {d(s.playoff.semis.start)}–{d(s.playoff.final.end)} · {T.settle} {d(s.settle)}
                 </div>
               </div>
             </div>

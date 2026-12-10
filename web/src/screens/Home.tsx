@@ -161,6 +161,40 @@ export default function Home() {
         </motion.button>
 
         <motion.div variants={rise} className="card">
+          <h3>{t.home.whyTitle}</h3>
+          <p className="muted small" style={{ margin: '6px 0 12px' }}>{t.home.whyLead}</p>
+          <div className="stack" style={{ gap: 10 }}>
+            {t.home.why.map(([ico, title, text]) => (
+              <div key={title} className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+                <span style={{ fontSize: 22, lineHeight: 1.2 }}>{ico}</span>
+                <span>
+                  <b style={{ color: 'var(--ice)' }}>{title}</b>
+                  <p className="muted small" style={{ margin: '2px 0 0' }}>{text}</p>
+                </span>
+              </div>
+            ))}
+          </div>
+        </motion.div>
+
+        <motion.div variants={rise} className="card gold-glow">
+          <div className="row between">
+            <h3>{t.home.leaguesTitle}</h3>
+            <span className="chip gold">{t.home.leaguesSoon}</span>
+          </div>
+          <p className="muted small" style={{ margin: '6px 0 10px' }}>{t.home.leaguesText}</p>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {t.home.leaguesThemes.map((x) => (
+              <span key={x} className="chip">{x}</span>
+            ))}
+          </div>
+          <div className="tip mt12">
+            <span>🏆</span>
+            <span>{t.home.leaguesExample}</span>
+          </div>
+          <p className="muted small" style={{ margin: '10px 0 0' }}>{t.home.leaguesAccess}</p>
+        </motion.div>
+
+        <motion.div variants={rise} className="card">
           <div className="row between">
             <h3>{t.home.pyramid}</h3>
             <span className="chip">{t.home.pyramidChip}</span>

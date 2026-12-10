@@ -21,6 +21,18 @@ Built for the **Long Tail hackathon (CoinGecko API × Superteam on Solana)**, fr
 
 Sports betting and casino apps turn people's paychecks into house edge. Anti-Bet keeps the fun part: picking a team, rivalries, a league table, a final whistle. It drops the part that hurts. **Your stake is never at risk. You only compete for the yield it earns.** Along the way you learn to read markets: which sectors move, what a drawdown feels like, why diversification matters.
 
+Football bettors spend hours studying odds, form and line-ups. For a few, that study becomes a career as a scout; for most people, it adds little to everyday life. Understanding the crypto market does:
+
+- **Study that becomes a profession.** Reading sectors, trends, drawdowns, longs and shorts is the day-to-day work of a crypto analyst. Players build that skill season after season, and it can open income paths beyond the game.
+- **A long-term view.** Following the market every day shows that results come from method and patience, not hunches. That is how long-term crypto investing reaches people who today only bet.
+- **Financial education.** Understanding how an asset works is the best preparation for entering this market, and the best defence against easy promises.
+- **Value for investors.** Whoever manages crypto investments gains a pool of analysts who prove their consistency over most of the year. Today that is data for decisions; tomorrow, a hire. Anti-Bet is educational for players and profitable for investors.
+- **A deposit that is a ticket in, not just savings.** The principal always comes back in full, and while it is locked it gives access to sponsored leagues, their prizes and the investors watching them.
+
+### Sponsored leagues (next)
+
+The sponsorship side grows into a **marketplace of leagues funded by investors**. A sponsor creates a league, picks its coins and puts up the prize. Leagues can be **general** or follow a **narrative**: AI, DePIN, memecoins, RWA. For example, a sponsor can open an *AI League* with a **US$ 1,000 prize** for the best coach on the AI coins the league selected. Anyone with savings in the Anti-Bet vault gets access to these leagues, and their principal stays protected. Sponsors get what they pay for: a live view of how many analysts read their sector, and who reads it best.
+
 ## Try it in 2 minutes (judges)
 
 1. Open https://antibet.jornadio.com and tap **Demo**. You can switch to **EN** at the top.
@@ -154,6 +166,7 @@ Next steps:
 - Persistent leagues with real players, a general ranking, and the bimonthly calendar on-chain.
 - Solana Mobile Wallet Adapter for Seeker, and Blinks for friendly invites.
 - On-chain sponsorship contracts.
+- Sponsored leagues: general or narrative (AI, DePIN, memecoins, RWA), with the sponsor's own coin list and prize, open to everyone with savings in the vault.
 
 ## License
 

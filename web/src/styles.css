@@ -1788,3 +1788,11 @@ input[type='range'] {
 .applicant .check { color: var(--lime); font-weight: 800; }
 .applicant .who { display: grid; }
 .duration-chip, .size-chip, .podium-chip { cursor: pointer; }
+
+/* Entrada com carteira */
+.signin-card { border-color: rgba(200, 255, 61, 0.35); }
+.signin-bar { padding: 10px 12px; flex-wrap: wrap; }
+.signin-bar .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lime, #c8ff3d); }
+.role-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.role-pick .role { display: flex; flex-direction: column; gap: 4px; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.role-pick .role:hover { border-color: rgba(200, 255, 61, 0.5); }

@@ -10,6 +10,7 @@ import { haptic } from '../lib/fx';
 import { Trophy } from '../components/Trophy';
 import { useI18n } from '../lib/i18n';
 import { DepositCard, SponsoredLeagues } from '../components/Sims';
+import { SignInCard } from '../components/SignIn';
 
 function Ticker() {
   const { assets } = useGame();
@@ -128,6 +129,7 @@ export default function Home() {
       </motion.section>
 
       <div className="stack mt16">
+        <SignInCard />
         <DepositCard />
         <WorldCupVaultCard />
 

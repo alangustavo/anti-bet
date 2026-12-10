@@ -7,6 +7,8 @@ import {
   SystemProgram,
   Transaction,
   TransactionInstruction,
+  VersionedTransaction,
+  type SendOptions,
   type AccountMeta,
 } from '@solana/web3.js';
 import idl from '../idl/antibet_vault.json';
@@ -222,4 +224,94 @@ export async function worldCupBalance(conn: Connection): Promise<number> {
   if (!info) return 0;
   const rent = await conn.getMinimumBalanceForRentExemption(info.data.length);
   return info.lamports - rent;
+}
+
+/* ───────────── Envio pela carteira (desktop e mobile) ───────────── */
+
+type WalletSend = (tx: VersionedTransaction, conn: Connection, opts?: SendOptions) => Promise<string>;
+
+/**
+ * Envia pela carteira conectada. Vai como VersionedTransaction (mensagem legacy) já assinada pelos
+ * signatários extras: o Mobile Wallet Adapter serializa a Transaction legacy exigindo todas as
+ * assinaturas ("Missing signature for public key") e ignora `signers`, então pré-assinamos aqui.
+ */
+export async function sendViaWallet(conn: Connection, send: WalletSend, feePayer: PublicKey, tx: Transaction, extra: Keypair[] = []): Promise<string> {
+  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash('confirmed');
+  tx.recentBlockhash = blockhash;
+  tx.feePayer = feePayer;
+  const vtx = new VersionedTransaction(tx.compileMessage());
+  if (extra.length) vtx.sign(extra);
+  const sig = await send(vtx, conn, { preflightCommitment: 'confirmed' });
+  const res = await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
+  if (res.value.err) throw new Error(`transaction failed: ${JSON.stringify(res.value.err)}`);
+  return sig;
+}
+
+/* ───────────── Temporada 1: cofres de entrada (Série D), um por faixa de depósito ───────────── */
+
+/**
+ * Criados pela autoridade do projeto no devnet (create_league, division = 0, 20 vagas,
+ * fim 31/01/2027). Escala da demo: US$ 1 = 0,001 SOL de devnet.
+ */
+export const ENTRY_TIERS = [
+  { usd: 10, leagueId: 2026120110n, lamports: 10_000_000 },
+  { usd: 50, leagueId: 2026120150n, lamports: 50_000_000 },
+  { usd: 200, leagueId: 2026120200n, lamports: 200_000_000 },
+  { usd: 1000, leagueId: 2026121000n, lamports: 1_000_000_000 },
+] as const;
+export const ENTRY_END = new Date(Date.UTC(2027, 0, 31, 23, 59, 59));
+
+export interface EntryVaultState {
+  usd: number;
+  division: PublicKey;
+  players: number;
+  maxPlayers: number;
+  settled: boolean;
+}
+
+/** Lê os 4 cofres de entrada numa só chamada. Layout: DivisionVault em state.rs. */
+export async function entryVaults(conn: Connection): Promise<EntryVaultState[]> {
+  const pdas = ENTRY_TIERS.map((t) => divisionPda(t.leagueId));
+  const infos = await conn.getMultipleAccountsInfo(pdas, 'confirmed');
+  return ENTRY_TIERS.map((t, i) => {
+    const d = infos[i]?.data;
+    // 8 disc + 8 league_id + 32 authority + 1 division + 8 principal = 57 → max_players, player_count;
+    // + 8 total_principal + 8 yield_accrued + 8 end_ts = 83 → settled
+    return {
+      usd: t.usd,
+      division: pdas[i]!,
+      maxPlayers: d ? d[57]! : 0,
+      players: d ? d[58]! : 0,
+      settled: d ? d[83] === 1 : false,
+    };
+  });
+}
+
+export interface EntryDeposit {
+  usd: number;
+  division: PublicKey;
+  player: PublicKey;
+  lamports: number;
+}
+
+/** Depósito desta carteira em algum cofre de entrada (conta Player on-chain), se houver. */
+export async function myEntryDeposit(conn: Connection, owner: PublicKey): Promise<EntryDeposit | null> {
+  const divs = ENTRY_TIERS.map((t) => divisionPda(t.leagueId));
+  const players = divs.map((d) => playerPda(d, owner));
+  const infos = await conn.getMultipleAccountsInfo(players, 'confirmed');
+  for (let i = infos.length - 1; i >= 0; i--) {
+    const info = infos[i];
+    if (!info) continue;
+    // 8 disc + 32 league + 32 owner → principal (u64 LE)
+    const lamports = Number(info.data.readBigUInt64LE(72));
+    return { usd: ENTRY_TIERS[i]!.usd, division: divs[i]!, player: players[i]!, lamports };
+  }
+  return null;
+}
+
+/** Transação do primeiro depósito: a própria carteira paga e fica como dona do principal. */
+export function entryDepositTx(owner: PublicKey, usd: number): Transaction {
+  const tier = ENTRY_TIERS.find((t) => t.usd === usd);
+  if (!tier) throw new Error(`no entry vault for $${usd}`);
+  return new Transaction().add(ixDeposit(owner, divisionPda(tier.leagueId), owner));
 }

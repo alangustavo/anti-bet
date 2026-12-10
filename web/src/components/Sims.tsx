@@ -1,5 +1,6 @@
 // Simulações da Home: o primeiro depósito no cofre e o investidor criando uma liga patrocinada.
-// Nada aqui assina transação nem move valor: o estado fica só no localStorage do aparelho.
+// Sem login, nada assina transação: o estado fica no localStorage. Com a carteira conectada e
+// assinada, o primeiro depósito vira uma transação real no devnet (cofres de entrada da Temporada 1).
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { coachDossier, DIVISION_ORDER, DIVISIONS, fundedUpTo, LEAGUE } from '@engine';
@@ -10,6 +11,9 @@ import { cg } from '../lib/market';
 import { useSeasonHistory } from '../screens/Sponsor';
 import { haptic } from '../lib/fx';
 import { CgCredit, Crest, Sheet, rise } from './ui';
+import { useConnection, useWallet } from '@solana/wallet-adapter-react';
+import { useProfile } from '../lib/profile';
+import { ENTRY_TIERS, entryDepositTx, entryVaults, explorer, myEntryDeposit, sendViaWallet, sol, type EntryDeposit, type EntryVaultState } from '../lib/solana';
 
 const usd = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 2 : 0 })}`;
 const load = <T,>(k: string, d: T): T => {
@@ -28,39 +32,113 @@ const AMOUNTS = [10, 25, 50, 100, 200, 500, 1000, 2500];
 /** Rendimento ilustrativo, o mesmo usado na liquidação da demo on-chain. */
 const APY = 0.07;
 
+/** Taxas + aluguel da conta Player (~0,0015 SOL) com folga. */
+const FEE_MARGIN = 3_000_000;
+const solStr = (lamports: number) => sol(lamports).toLocaleString('en-US', { maximumFractionDigits: 4 });
+
+/** Estado on-chain do jogador logado: saldo, vagas nos cofres e depósito já feito. */
+function useEntryChain(enabled: boolean) {
+  const { connection } = useConnection();
+  const { publicKey } = useWallet();
+  const [balance, setBalance] = useState<number | null>(null);
+  const [vaults, setVaults] = useState<EntryVaultState[]>([]);
+  const [mine, setMine] = useState<EntryDeposit | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!enabled || !publicKey) {
+      setMine(null);
+      setBalance(null);
+      return;
+    }
+    let alive = true;
+    Promise.all([connection.getBalance(publicKey, 'confirmed'), entryVaults(connection), myEntryDeposit(connection, publicKey)])
+      .then(([b, v, m]) => {
+        if (!alive) return;
+        setBalance(b);
+        setVaults(v);
+        setMine(m);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [enabled, publicKey, connection, tick]);
+  return { balance, vaults, mine, refresh: () => setTick((x) => x + 1) };
+}
+
 export function DepositCard() {
   const { t } = useI18n();
   const { notify } = useGame();
+  const profile = useProfile();
+  const real = profile.signedIn;
+  const { connection } = useConnection();
+  const { publicKey, sendTransaction } = useWallet();
+  const chain = useEntryChain(real);
   const [locked, setLocked] = useState<number | null>(() => load<number | null>(DEP_KEY, null));
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(locked ?? 50);
+  const [sending, setSending] = useState(false);
+  const [sig, setSig] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
   const division = (id: string) => t.home.divisionName(id);
   const entry = DIVISION_ORDER[0]!;
-  const top = fundedUpTo(amount);
-  const seasonYield = amount * APY * (LEAGUE.rounds / 365);
+  const amounts: readonly number[] = real ? ENTRY_TIERS.map((x) => x.usd) : AMOUNTS;
+  const pick = amounts.includes(amount) ? amount : 50;
+  const top = fundedUpTo(pick);
+  const seasonYield = pick * APY * (LEAGUE.rounds / 365);
+  const tier = ENTRY_TIERS.find((x) => x.usd === pick);
+  const vault = chain.vaults.find((v) => v.usd === pick);
+  const lowBalance = real && tier && chain.balance !== null && chain.balance < tier.lamports + FEE_MARGIN;
+  const full = !!vault && vault.maxPlayers > 0 && vault.players >= vault.maxPlayers;
+  const already = chain.mine?.usd === pick;
 
-  const confirm = () => {
+  const confirmSim = () => {
     haptic.goal();
-    save(DEP_KEY, amount);
-    setLocked(amount);
+    save(DEP_KEY, pick);
+    setLocked(pick);
     setOpen(false);
     notify(t.sim.depDone);
   };
 
+  const confirmReal = async () => {
+    if (!publicKey || !tier) return;
+    setSending(true);
+    setErr(null);
+    try {
+      const s = await sendViaWallet(connection, sendTransaction, publicKey, entryDepositTx(publicKey, pick));
+      haptic.goal();
+      setSig(s);
+      notify(t.sim.realDone);
+      chain.refresh();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const mine = real ? chain.mine : null;
+
   return (
     <>
-      <motion.button variants={rise} className="cta-tile deposit-tile" onClick={() => (haptic.tap(), setOpen(true))}>
-        {locked === null ? (
+      <motion.button variants={rise} className="cta-tile deposit-tile" data-mode={real ? 'real' : 'sim'} onClick={() => (haptic.tap(), setOpen(true))}>
+        {mine ? (
           <>
-            <div className="eyebrow lime">{t.sim.badge}</div>
-            <h3 className="mt8">{t.sim.depCta}</h3>
-            <p className="muted small" style={{ margin: '4px 0 0', maxWidth: 270 }}>{t.sim.depCtaText}</p>
+            <div className="eyebrow lime">{t.sim.depMine} · {t.sim.realBadge}</div>
+            <h3 className="mt8 mono">{t.sim.realLocked(usd(mine.usd), division(entry))}</h3>
+            <p className="muted small" style={{ margin: '4px 0 0' }}>{solStr(mine.lamports)} SOL · {t.sim.realUntil}</p>
           </>
-        ) : (
+        ) : !real && locked !== null ? (
           <>
             <div className="eyebrow lime">{t.sim.depMine} · {t.sim.badge}</div>
             <h3 className="mt8 mono">{t.sim.depLocked(usd(locked), division(entry))}</h3>
             <p className="muted small" style={{ margin: '4px 0 0' }}>{t.sim.depChange} →</p>
+          </>
+        ) : (
+          <>
+            <div className="eyebrow lime">{real ? t.sim.realBadge : t.sim.badge}</div>
+            <h3 className="mt8">{t.sim.depCta}</h3>
+            <p className="muted small" style={{ margin: '4px 0 0', maxWidth: 270 }}>{real ? t.sim.realText(solStr(50_000_000)) : t.sim.depCtaText}</p>
           </>
         )}
         <div className="big-ico" style={{ fontSize: 40 }}>🔐</div>
@@ -69,39 +147,58 @@ export function DepositCard() {
       <Sheet open={open} onClose={() => setOpen(false)}>
         <div className="stack" style={{ gap: 14 }}>
           <div>
-            <span className="chip lime">{t.sim.badge}</span>
-            <h2 className="mt8">{t.sim.depTitle}</h2>
+            <span className="chip lime">{real ? t.sim.realBadge : t.sim.badge}</span>
+            <h2 className="mt8">{real ? t.sim.realTitle : t.sim.depTitle}</h2>
+            {real && tier && <p className="muted small" style={{ margin: '6px 0 0' }}>{t.sim.realText(solStr(tier.lamports))}</p>}
           </div>
           <div>
             <div className="eyebrow">{t.sim.depAmount}</div>
             <div className="row mt8" style={{ gap: 6, flexWrap: 'wrap' }}>
-              {AMOUNTS.map((a) => (
-                <button key={a} className={`chip amount-chip ${amount === a ? 'lime' : ''}`} onClick={() => (haptic.tap(), setAmount(a))}>
+              {amounts.map((a) => (
+                <button key={a} className={`chip amount-chip ${pick === a ? 'lime' : ''}`} onClick={() => (haptic.tap(), setAmount(a), setErr(null))}>
                   {usd(a)}
+                  {real && chain.mine?.usd === a ? ' ✓' : ''}
                 </button>
               ))}
             </div>
           </div>
-          <motion.div key={amount} className="card" initial={{ opacity: 0.4, y: 6 }} animate={{ opacity: 1, y: 0 }}>
-            <div className="amount mono">{usd(amount)}</div>
+          <motion.div key={pick} className="card" initial={{ opacity: 0.4, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+            <div className="amount mono">
+              {usd(pick)}
+              {real && tier && <span className="muted small"> · {solStr(tier.lamports)} SOL</span>}
+            </div>
             <p className="small" style={{ margin: '8px 0 0' }}>
               <b>{t.sim.depStart(division(entry))}</b> {top && top !== entry ? t.sim.depCovers(division(top)) : ''}
             </p>
             <p className="muted small" style={{ margin: '6px 0 0' }}>{t.sim.depYield(usd(seasonYield))}</p>
-            <div className="ladder mt12">
-              {[...DIVISION_ORDER].reverse().map((id) => {
-                const ok = amount >= DIVISIONS[id].minLockedUsd;
-                return (
-                  <div key={id} className={`rung ${id === entry ? 'current' : ''}`} style={{ opacity: ok ? 1 : 0.45 }}>
-                    <b>{division(id)}</b>
-                    <span className="small mono">
-                      {ok ? '✓' : '🔒'} {usd(DIVISIONS[id].minLockedUsd)}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-            <p className="muted small" style={{ margin: '8px 0 0' }}>{t.sim.depMin(usd(DIVISIONS[entry].minLockedUsd))}</p>
+            {real ? (
+              <div className="stack mt12" style={{ gap: 4 }}>
+                {vault && (
+                  <a className="small mono" href={explorer('address', vault.division.toBase58())} target="_blank" rel="noreferrer">
+                    Vault {vault.division.toBase58().slice(0, 6)}… · {t.sim.realSeats(vault.players, vault.maxPlayers)} ↗
+                  </a>
+                )}
+                {chain.balance !== null && <span className="small mono">{t.sim.realBalance(solStr(chain.balance))}</span>}
+                <span className="muted small">{t.sim.realUntil}</span>
+              </div>
+            ) : (
+              <>
+                <div className="ladder mt12">
+                  {[...DIVISION_ORDER].reverse().map((id) => {
+                    const ok = pick >= DIVISIONS[id].minLockedUsd;
+                    return (
+                      <div key={id} className={`rung ${id === entry ? 'current' : ''}`} style={{ opacity: ok ? 1 : 0.45 }}>
+                        <b>{division(id)}</b>
+                        <span className="small mono">
+                          {ok ? '✓' : '🔒'} {usd(DIVISIONS[id].minLockedUsd)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+                <p className="muted small" style={{ margin: '8px 0 0' }}>{t.sim.depMin(usd(DIVISIONS[entry].minLockedUsd))}</p>
+              </>
+            )}
           </motion.div>
           <div>
             <div className="eyebrow">{t.sim.depUnlocks}</div>
@@ -111,7 +208,28 @@ export function DepositCard() {
               ))}
             </div>
           </div>
-          <button className="btn primary block" onClick={confirm}>{t.sim.depConfirm(usd(amount))}</button>
+          {real ? (
+            <div className="stack" style={{ gap: 8 }}>
+              {lowBalance && (
+                <p className="small" style={{ margin: 0 }}>
+                  {t.sim.realLow}{' '}
+                  <a href="https://faucet.solana.com" target="_blank" rel="noreferrer">{t.sim.realFaucet}</a>
+                </p>
+              )}
+              <button className="btn primary block deposit-real" disabled={sending || already || full || !!lowBalance || !tier} onClick={() => void confirmReal()}>
+                {sending ? t.sim.realSending : already ? `✓ ${t.sim.realHave}` : t.sim.realConfirm(solStr(tier?.lamports ?? 0))}
+              </button>
+              {sig && (
+                <a className="chip lime" href={explorer('tx', sig)} target="_blank" rel="noreferrer">{t.sim.realExplorer}</a>
+              )}
+              {err && <p className="small" style={{ margin: 0, color: 'var(--red, #ff6b6b)' }}>{err}</p>}
+            </div>
+          ) : (
+            <>
+              <button className="btn primary block" onClick={confirmSim}>{t.sim.depConfirm(usd(pick))}</button>
+              <p className="muted small center" style={{ margin: 0 }}>{t.sim.realSignIn}</p>
+            </>
+          )}
         </div>
       </Sheet>
     </>

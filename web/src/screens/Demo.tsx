@@ -7,7 +7,7 @@ import { useGame } from '../lib/store';
 import { buildSeason, NotEnoughDays, type SeasonData } from '../lib/season';
 import { CLUB_COLORS, fmtPct, USER_CLUB } from '../lib/squad';
 import { useI18n } from '../lib/i18n';
-import { explorer, runSeasonSettlement, sol, sponsorPayer, type Payer, type SettlementResult, type SettlementStep } from '../lib/solana';
+import { explorer, runSeasonSettlement, sendViaWallet, sol, sponsorPayer, type Payer, type SettlementResult, type SettlementStep } from '../lib/solana';
 import { CgCredit, CountUp, Scoreboard } from '../components/ui';
 import { championship, crowd, goalBurst, haptic, ping, whistle } from '../lib/fx';
 
@@ -22,14 +22,7 @@ function useWalletPayer(): Payer | null {
     return {
       publicKey,
       label: wallet?.adapter.name ?? 'Wallet',
-      async send(conn, tx: Transaction, extra: Keypair[]) {
-        const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash('confirmed');
-        tx.recentBlockhash = blockhash;
-        tx.feePayer = publicKey;
-        const sig = await sendTransaction(tx, conn, { signers: extra });
-        await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
-        return sig;
-      },
+      send: (conn, tx: Transaction, extra: Keypair[]) => sendViaWallet(conn, sendTransaction, publicKey, tx, extra),
     } satisfies Payer;
   }, [publicKey, sendTransaction, wallet]);
 }

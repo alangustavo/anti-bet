@@ -87,7 +87,7 @@ The CoinGecko API is the game engine. Every goal, table and prize comes from rea
 | `/coins/markets` | The playable asset universe (top 100 + defensive assets), scouting cards (liquidity, risk profile), sparklines |
 | `/coins/markets?category=…` | The sector map (AI, DePIN, RWA, meme, L1, L2, DeFi, gaming, gold…) behind the sponsor dossier's "which crypto types this coach gets right" |
 | `/coins/{id}/ohlc` | 90 days of daily closes per asset. These drive every league round (38 rounds = 38 real days) |
-| `/coins/{id}/market_chart` | 5-minute series for the Friendly replay and the Day Cup's three 8-hour windows |
+| `/coins/{id}/market_chart` | 5-minute series for the Friendly replay, the Day Cup's three 8-hour windows and the Flash League's six hourly closes (00:00–06:00 UTC) |
 | `/simple/price` | The live ticker and price updates every 15 seconds in live Friendly matches |
 
 Each screen that shows market data carries a "Data provided by CoinGecko" link next to the data, following CoinGecko's attribution guide.

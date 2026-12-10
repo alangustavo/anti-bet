@@ -4,7 +4,7 @@
 
 **Live app:** https://antibet.jornadio.com. It is a mobile-first PWA on Solana devnet, in English and Portuguese.
 
-**Demo video (2:19):** https://youtu.be/-sSFXgz_Cac · **45-second pitch:** https://youtu.be/7MNwuN1j51M
+**Demo video (2:50):** https://youtu.be/klcwTYR0oaE · **1-minute pitch:** https://youtu.be/H6gtPsxeL34
 
 Built for the **Long Tail hackathon (CoinGecko API × Superteam on Solana)**, from scratch, in December 2026.
 

@@ -1,6 +1,6 @@
 import type { Lineup } from './lineup.ts';
 import { playLeagueMatch, type MatchResult, type Returns } from './match.ts';
-import { LEAGUE, POINTS } from './rules.ts';
+import { LEAGUE, POINTS, SEASON } from './rules.ts';
 
 export interface Fixture {
   round: number; // 1..38
@@ -110,9 +110,9 @@ export function standings(clubIds: string[], matches: PlayedMatch[]): StandingRo
 
 export type Zone = 'promotion' | 'relegation' | null;
 
-export function zoneOf(position: number, clubs = LEAGUE.clubs): Zone {
-  if (position <= LEAGUE.promoted) return 'promotion';
-  if (position > clubs - LEAGUE.relegated) return 'relegation';
+export function zoneOf(position: number, clubs: number = LEAGUE.clubs, promoted: number = clubs >= SEASON.clubs ? SEASON.promoted : LEAGUE.promoted, relegated: number = clubs >= SEASON.clubs ? SEASON.relegated : LEAGUE.relegated): Zone {
+  if (position <= promoted) return 'promotion';
+  if (position > clubs - relegated) return 'relegation';
   return null;
 }
 

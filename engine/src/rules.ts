@@ -26,6 +26,52 @@ export const LEAGUE = {
   relegated: 4,
 } as const;
 
+/**
+ * Formato oficial da temporada (calendário anual): 28 clubes em turno e returno = 54 rodadas
+ * diárias, dentro de uma janela de ~60 dias de trava. O Modo Demo usa LEAGUE (20 clubes, 38
+ * rodadas) como prévia compacta da Série D.
+ */
+export const SEASON = {
+  clubs: 28,
+  rounds: 54,
+  /** Dia do mês (UTC) em que as temporadas travam: fora da virada do ano. */
+  lockDay: 10,
+  /** Janela de trava do principal, em dias (saque após a liquidação). */
+  lockDays: 60,
+  promoted: 4,
+  relegated: 5,
+} as const;
+
+/** Rodadas (e escalações) fecham à 00:00 UTC: o que estiver salvo até lá joga a rodada seguinte. */
+export const ROUND_CLOSE_UTC_HOUR = 0;
+
+/**
+ * Mundial: fim do ano, no lugar de uma 6ª temporada. Classificação ponderada pela consistência
+ * (soma das melhores temporadas do ano × peso da divisão) e mata-mata direto de 32.
+ */
+export const WORLD_CUP_RULES = {
+  qualifiers: 32,
+  /** Quantas temporadas contam (as melhores). */
+  bestSeasons: 4,
+  /** Mínimo de temporadas disputadas no ano para se classificar. */
+  minSeasons: 3,
+  divisionWeight: { D: 1, C: 1.25, B: 1.5, A: 2 } as Record<DivisionId, number>,
+  /** Cada fase do mata-mata é um confronto de 7 rodadas diárias (retorno acumulado). */
+  tieDays: 7,
+} as const;
+
+/**
+ * Liga patrocinada: ranking de rentabilidade (sem partidas). O investidor escolhe as moedas,
+ * a duração e o prêmio; o pódio (3 ou 4) leva 70%, a plataforma 20% e o Mundial 10%.
+ * Liga Relâmpago: 00:00 → 06:00 UTC, 6 rodadas de 1h.
+ */
+export const SPONSORED = {
+  bps: { podium: 7000, platform: 2000, worldCup: 1000 },
+  /** Fatias do prêmio total por posição (somam 70%). */
+  podiumBps: { 3: [3500, 2100, 1400], 4: [2800, 2100, 1400, 700] } as Record<3 | 4, number[]>,
+  flash: { startUtcHour: 0, hours: 6 },
+} as const;
+
 export const FRIENDLY = {
   durationSec: 15 * 60,
   turboDurationSec: 2 * 60,

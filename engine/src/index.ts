@@ -10,3 +10,5 @@ export * from './daycup.ts';
 export * from './sponsorship.ts';
 export * from './divisions.ts';
 export * from './calendar.ts';
+export * from './worldcup.ts';
+export * from './sponsored.ts';

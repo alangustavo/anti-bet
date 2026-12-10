@@ -300,19 +300,96 @@ test('acesso: G-3 sobe só com a poupança da divisão de cima; Z-4 cai; saque a
   assert.ok(!canJoinEntry(DIVISIONS.D.minLockedUsd - 0.01));
 });
 
-test('calendário: 6 temporadas bimestrais de 38 dias e Copa do Mundo em dezembro', async () => {
-  const { seasonCalendar, calendarPhase } = await import('../src/index.ts');
+test('calendário: 5 temporadas travando no dia 10, 54 rodadas, e o Mundial no lugar da 6ª', async () => {
+  const { seasonCalendar, calendarPhase, roundForLineup, SEASON } = await import('../src/index.ts');
+  assert.equal(SEASON.rounds, 2 * (SEASON.clubs - 1));
   const c = seasonCalendar(2027);
-  assert.equal(c.seasons.length, 6);
+  assert.equal(c.seasons.length, 5);
   const iso = (d: Date) => d.toISOString().slice(0, 10);
-  assert.equal(iso(c.seasons[0]!.lock), '2027-01-01');
-  assert.equal(iso(c.seasons[0]!.lastRound), '2027-02-07');
-  assert.equal(iso(c.seasons[5]!.lock), '2027-11-01');
-  assert.equal(iso(c.seasons[5]!.lastRound), '2027-12-08');
-  assert.equal(iso(c.worldCup.start), '2027-12-10');
-  // Toda temporada termina antes do travamento seguinte.
-  for (const s of c.seasons) if (s.nextLock) assert.ok(s.settle < s.nextLock);
+  assert.equal(iso(c.seasons[0]!.lock), '2027-01-10');
+  assert.equal(iso(c.seasons[0]!.lastRound), '2027-03-04');
+  assert.equal(iso(c.seasons[0]!.settle), '2027-03-05');
+  assert.equal(iso(c.seasons[4]!.lock), '2027-09-10');
+  assert.equal(iso(c.worldCup.start), '2027-11-10');
+  assert.deepEqual(c.worldCup.stages.map((s) => iso(s.start)), ['2027-11-10', '2027-11-17', '2027-11-24', '2027-12-01', '2027-12-08']);
+  assert.equal(iso(c.worldCup.prizes), '2027-12-15');
+  // Toda temporada liquida antes da trava seguinte e cabe na janela de ~60 dias.
+  for (const s of c.seasons) {
+    assert.ok(s.settle < s.windowEnd);
+    assert.ok((s.windowEnd.getTime() - s.lock.getTime()) / 86_400_000 <= SEASON.lockDays + 2);
+  }
   assert.equal(calendarPhase(new Date('2027-01-15T12:00:00Z')).phase, 'season');
-  assert.equal(calendarPhase(new Date('2027-02-20T12:00:00Z')).phase, 'formation');
-  assert.equal(calendarPhase(new Date('2027-12-20T12:00:00Z')).phase, 'world_cup');
+  assert.equal(calendarPhase(new Date('2027-03-07T12:00:00Z')).phase, 'settlement');
+  assert.equal(calendarPhase(new Date('2027-11-20T12:00:00Z')).phase, 'world_cup');
+  const off = calendarPhase(new Date('2027-12-28T12:00:00Z'));
+  assert.equal(off.phase, 'off_season');
+  assert.equal(iso(off.season!.lock), '2028-01-10');
+  // Escalação salva às 23:59 joga o dia seguinte; às 00:01 já vai para o outro.
+  assert.equal(roundForLineup(new Date('2027-01-11T23:59:00Z')).playsOn.toISOString(), '2027-01-12T00:00:00.000Z');
+  assert.equal(roundForLineup(new Date('2027-01-12T00:01:00Z')).playsOn.toISOString(), '2027-01-13T00:00:00.000Z');
+});
+
+test('zonas da temporada oficial: 28 clubes, sobem 4 e caem 5', async () => {
+  const { zoneOf } = await import('../src/index.ts');
+  assert.equal(zoneOf(4, 28), 'promotion');
+  assert.equal(zoneOf(5, 28), null);
+  assert.equal(zoneOf(23, 28), null);
+  assert.equal(zoneOf(24, 28), 'relegation');
+  assert.equal(zoneOf(3, 20), 'promotion');
+  assert.equal(zoneOf(4, 20), null);
+});
+
+test('Mundial: soma das 4 melhores temporadas premia consistência, mínimo de 3', async () => {
+  const { worldCupRanking, seasonScore, knockoutBracket } = await import('../src/index.ts');
+  const S = (division: 'D' | 'C' | 'B' | 'A', points: number) => ({ division, points, rounds: 54 });
+  assert.equal(seasonScore(S('A', 162)), 2);
+  const r = worldCupRanking([
+    // Uma temporada perfeita, mas só uma: não se classifica e não passaria de 2,0.
+    { coachId: 'cometa', seasons: [S('A', 162)] },
+    // Ano inteiro na D com 60% de aproveitamento: 4 × 0,6 = 2,4.
+    { coachId: 'constante', seasons: [S('D', 97.2), S('D', 97.2), S('D', 97.2), S('D', 97.2), S('D', 50)] },
+    // Três temporadas boas na B: 3 × 0,75 = 2,25.
+    { coachId: 'tres', seasons: [S('B', 81), S('B', 81), S('B', 81)] },
+  ]);
+  assert.deepEqual(r.map((x) => x.coachId), ['constante', 'tres', 'cometa']);
+  assert.ok(Math.abs(r[0]!.score - 2.4) < 1e-9);
+  assert.equal(r[0]!.counted.length, 4); // a pior (50 pts) foi descartada
+  assert.equal(r[2]!.qualified, false);
+  // Desempate pela menor oscilação dos pontos por rodada.
+  const t = worldCupRanking([
+    { coachId: 'oscila', seasons: [1, 2, 3].map(() => ({ division: 'D' as const, points: 6, rounds: 4, roundPoints: [3, 0, 3, 0] })) },
+    { coachId: 'firme', seasons: [1, 2, 3].map(() => ({ division: 'D' as const, points: 6, rounds: 4, roundPoints: [1, 1, 3, 1] })) },
+  ]);
+  assert.equal(t[0]!.coachId, 'firme');
+  // Chave de 32: 1 × 32 e 2 só encontra 1 na final.
+  const b = knockoutBracket(Array.from({ length: 32 }, (_, i) => i + 1));
+  assert.deepEqual(b[0], [1, 32]);
+  assert.equal(b.length, 16);
+  const half = b.slice(0, 8).flat();
+  assert.ok(half.includes(1) && !half.includes(2));
+});
+
+test('liga patrocinada: ranking de rentabilidade e prêmio 70/20/10', async () => {
+  const { returnRanking, sponsoredPrizeSplit, flashLeagueWindow } = await import('../src/index.ts');
+  const prices = { a: [100, 110, 120], b: [100, 90, 80], c: [100, 130, 120] };
+  const r = returnRanking(
+    [
+      { id: 'tudo-a', weights: { a: 1 } },
+      { id: 'meio', weights: { a: 0.5, b: 0.5 } },
+      { id: 'tudo-c', weights: { c: 1 } },
+    ],
+    prices,
+  );
+  assert.deepEqual(r.map((x) => x.id), ['tudo-a', 'tudo-c', 'meio']); // empate em 20%: 'a' não teve queda
+  assert.ok(Math.abs(r[0]!.ret - 0.2) < 1e-12);
+  assert.ok(r[1]!.maxDrawdown > 0 && r[0]!.maxDrawdown === 0);
+  assert.equal(returnRanking([{ id: 'x', weights: { c: 1 } }], prices, 1)[0]!.ret.toFixed(2), '0.30');
+  const s = sponsoredPrizeSplit(1_000, 3);
+  assert.deepEqual(s, { podium: [350, 210, 140], platform: 200, worldCup: 100 });
+  const s4 = sponsoredPrizeSplit(1_001, 4);
+  assert.equal(s4.podium.reduce((a, b) => a + b, 0) + s4.platform + s4.worldCup, 1_001);
+  const w = flashLeagueWindow(new Date('2026-12-11T15:00:00Z'));
+  assert.equal(w.start.toISOString(), '2026-12-11T00:00:00.000Z');
+  assert.equal(w.end.toISOString(), '2026-12-11T06:00:00.000Z');
+  assert.equal(w.closes.length, 6);
 });

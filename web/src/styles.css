@@ -1809,3 +1809,13 @@ input[type='range'] {
 .faq-item summary::-webkit-details-marker { display: none; }
 .faq-item summary::after { content: '+'; color: var(--lime, #c8ff3d); font-weight: 700; }
 .faq-item[open] summary::after { content: '–'; }
+
+/* Liga Relâmpago */
+.flash-league { border-color: rgba(200, 255, 61, 0.3); }
+.flash-rounds { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.flash-round { text-align: center; font-size: 11px; font-family: var(--mono, monospace); padding: 4px 0; border-radius: 8px; background: rgba(255, 255, 255, 0.05); color: var(--muted); }
+.flash-round.on { background: rgba(200, 255, 61, 0.18); color: var(--lime, #c8ff3d); }
+.flash-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
+.flash-row.me { outline: 1px solid rgba(200, 255, 61, 0.5); }
+.flash-row.ghost { opacity: 0.7; border: 1px dashed rgba(255, 255, 255, 0.2); }
+.flash-coin { cursor: pointer; }

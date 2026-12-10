@@ -45,6 +45,7 @@ The sponsorship side grows into a **marketplace of leagues funded by investors**
    - **Squad**: build a 1-3-3-4 line-up, go long or short on each asset, pick a captain.
    - **Friendly**: a 15-minute live match driven by real-time prices, or a 2-minute replay of the real market.
    - **Sponsors**: investors sponsor good coaches to see their private data and run a one-day knockout cup.
+   - **Flash League** (on Home): today's sponsored 00:00–06:00 UTC league, six one-hour rounds ranked by portfolio return on real CoinGecko prices (5-minute `market_chart` series read at each hour close), with the 70/20/10 prize. Save your 4-coin portfolio: saved after the 00:00 UTC lock, it plays tomorrow's league and shows today as an off-table preview.
    - **How it works** (the **?** button, or `/#faq`): the 2027 calendar, the round rules, the World Cup criteria and where the yield comes from.
 5. Optional, with a devnet wallet (Phantom, Solflare, Backpack; Mobile Wallet Adapter on Android):
    - on **Home**, connect and **sign in**: a free message signature (Sign-In With Solana style, verified with ed25519), no transaction;

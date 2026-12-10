@@ -11,6 +11,7 @@ import { Trophy } from '../components/Trophy';
 import { useI18n } from '../lib/i18n';
 import { DepositCard, SponsoredLeagues } from '../components/Sims';
 import { SignInCard } from '../components/SignIn';
+import { FlashLeague } from '../components/Flash';
 
 function Ticker() {
   const { assets } = useGame();
@@ -188,6 +189,7 @@ export default function Home() {
         </motion.div>
 
         <SponsoredLeagues />
+        <FlashLeague />
 
         <motion.div variants={rise} className="card">
           <div className="row between">

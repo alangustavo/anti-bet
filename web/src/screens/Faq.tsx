@@ -117,7 +117,7 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
         q: 'O que é real hoje e o que é simulado?',
         a: [
           'Real: os dados de mercado da CoinGecko, o motor de partidas, o login com carteira, o primeiro depósito (transação assinada por você no devnet) e a liquidação on-chain do Modo Demo (depósitos, divisão do rendimento e saque de 100%).',
-          'Simulado: o rendimento (accrue_yield), a escala do devnet (US$ 1 = 0,001 SOL) e a criação de ligas patrocinadas, que ainda não pagam on-chain.',
+          'Simulado: o rendimento (accrue_yield) e a escala do devnet (US$ 1 = 0,001 SOL). O programa já paga o prêmio patrocinado 70/20/10 on-chain (settle_sponsored, testado no devnet), mas as ligas patrocinadas e a Liga Relâmpago do app ainda mostram o prêmio sem liquidá-lo.',
           `O Modo Demo é uma prévia compacta da Série D: 20 times e 38 rodadas com dias reais da CoinGecko, jogados em 15 segundos. A temporada oficial tem ${SEASON.clubs} times e ${SEASON.rounds} rodadas.`,
         ],
       },
@@ -215,7 +215,7 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
         q: 'What is real today and what is simulated?',
         a: [
           'Real: CoinGecko market data, the match engine, wallet sign-in, the first deposit (a transaction you sign on devnet) and the Demo’s on-chain settlement (deposits, yield split and 100% withdrawal).',
-          'Simulated: the yield (accrue_yield), the devnet scale (US$1 = 0.001 SOL) and sponsored-league creation, which does not pay on-chain yet.',
+          'Simulated: the yield (accrue_yield) and the devnet scale (US$1 = 0.001 SOL). The program already pays the 70/20/10 sponsored prize on-chain (settle_sponsored, tested on devnet), but the app’s sponsored leagues and Flash League still show the prize without settling it.',
           `Demo Mode is a compact preview of Serie D: 20 clubs and 38 rounds of real CoinGecko days, played in 15 seconds. The official season has ${SEASON.clubs} clubs and ${SEASON.rounds} rounds.`,
         ],
       },

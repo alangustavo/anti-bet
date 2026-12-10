@@ -26,7 +26,7 @@ pub struct DivisionVault {
     pub league_id: u64,
     /// Quem encerra a liga e informa o top 3 (signer do backend nas ligas oficiais).
     pub authority: Pubkey,
-    /// 0 = D, 1 = C, 2 = B, 3 = A.
+    /// 0 = D, 1 = C, 2 = B, 3 = A; 4 = liga patrocinada (prêmio 70/20/10).
     pub division: u8,
     pub principal_per_player: u64,
     pub max_players: u8,

@@ -99,10 +99,11 @@ Solana holds the money and enforces the zero-loss promise. The Anchor program `a
 | Instruction | What it does |
 |---|---|
 | `initialize` | Protocol config + the `WorldCupVault` PDA |
-| `create_league` | A league vault: division, principal per player, up to 20 players (28 in the next program upgrade), end time |
+| `create_league` | A league vault: division (0–3 = Serie D–A, 4 = sponsored), principal per player, up to 28 players, end time |
 | `deposit` | A player locks the principal |
 | `accrue_yield` | Yield enters the vault (simulated on devnet; lending or liquid staking on mainnet) |
 | `settle` | Splits **only the yield**: 40% / 22% / 13% to the top 3, 20% to `WorldCupVault`, 5% to the treasury |
+| `settle_sponsored` | Sponsored leagues (division 4): the sponsor's prize (paid in via `accrue_yield`) is split **70% to the podium** (35/21/14, or 28/21/14/7 with an optional 4th place passed as a remaining account), **10% to `WorldCupVault`** and **20% to the platform**. Regular `settle` refuses sponsored leagues. Tested end to end on devnet with [`contracts/scripts/test-sponsored.mjs`](contracts/scripts/test-sponsored.mjs) |
 | `withdraw` | Returns 100% of the principal plus any prize. If a league is never settled, every player can withdraw their own principal 7 days after it ends |
 | `distribute_world_cup` | Pays the World Cup pot 50 / 30 / 20 |
 
@@ -181,10 +182,10 @@ This is a hackathon MVP on **devnet**. The principal is in devnet SOL and the yi
 
 Next steps:
 - **USDC vaults** (SPL token), so savings are in dollars, with real yield from lending or liquid staking.
-- Persistent leagues with real players, the 28-club / 54-round season, the World Cup ranking and the calendar on-chain.
+- Persistent leagues with real players running the 28-club / 54-round season, the World Cup ranking and the calendar on-chain.
 - Solana Mobile Wallet Adapter for Seeker, and Blinks for friendly invites.
 - On-chain sponsorship contracts.
-- Sponsored leagues on-chain: general or narrative (tokenized stocks, AI, DePIN, memecoins), with the sponsor's coin list, duration, invited coaches and a 70/20/10 prize split, open to everyone with savings in the vault.
+- Wire the app's sponsored leagues and Flash League to `settle_sponsored` (the program already pays 70/20/10 on devnet; the app still shows the prize without settling it).
 
 ## License
 

@@ -42,7 +42,7 @@ pub fn handle_create_league(
     max_players: u8,
     end_ts: i64,
 ) -> Result<()> {
-    require!(division <= 3, VaultError::InvalidParam);
+    require!(division <= SPONSORED_DIVISION, VaultError::InvalidParam);
     require!(principal_per_player > 0, VaultError::InvalidParam);
     require!(max_players >= 3 && max_players <= MAX_PLAYERS, VaultError::InvalidParam);
 
@@ -166,6 +166,8 @@ pub struct Settle<'info> {
 pub fn handle_settle(ctx: Context<Settle>) -> Result<()> {
     let a = &ctx.accounts;
     require!(!a.division.settled, VaultError::AlreadySettled);
+    // Liga patrocinada tem split próprio (settle_sponsored).
+    require!(a.division.division != SPONSORED_DIVISION, VaultError::InvalidParam);
     require!(Clock::get()?.unix_timestamp >= a.division.end_ts, VaultError::NotEnded);
     let (k1, k2, k3) = (a.first.key(), a.second.key(), a.third.key());
     require!(k1 != k2 && k1 != k3 && k2 != k3, VaultError::InvalidWinners);
@@ -202,6 +204,73 @@ pub fn handle_settle(ctx: Context<Settle>) -> Result<()> {
     d.prizes = [p1, p2, p3];
 
     msg!("settle: yield={} 1o={} 2o={} 3o={} copa={} tesouro={}", total_yield, p1, p2, p3, wc, treasury);
+    Ok(())
+}
+
+// ---------------------------------------------------------------- settle_sponsored
+
+/// Encerra uma liga patrocinada (division = 4). Contas: as mesmas do `settle`; o 4º colocado,
+/// se o pódio for de 4, vai em `remaining_accounts[0]` (Player desta liga, gravável).
+pub fn handle_settle_sponsored<'info>(ctx: Context<'info, Settle<'info>>) -> Result<()> {
+    let a = &ctx.accounts;
+    require!(!a.division.settled, VaultError::AlreadySettled);
+    require!(a.division.division == SPONSORED_DIVISION, VaultError::InvalidParam);
+    require!(Clock::get()?.unix_timestamp >= a.division.end_ts, VaultError::NotEnded);
+    let (k1, k2, k3) = (a.first.key(), a.second.key(), a.third.key());
+    require!(k1 != k2 && k1 != k3 && k2 != k3, VaultError::InvalidWinners);
+
+    let mut fourth: Option<Account<'info, Player>> = None;
+    if let Some(info) = ctx.remaining_accounts.first() {
+        require!(info.is_writable, VaultError::InvalidWinners);
+        let p: Account<'info, Player> = Account::try_from(info)?;
+        let k4 = p.key();
+        require!(p.league == a.division.key(), VaultError::InvalidWinners);
+        require!(k4 != k1 && k4 != k2 && k4 != k3, VaultError::InvalidWinners);
+        fourth = Some(p);
+    }
+
+    // Prêmio = valor atual do cofre - principal total (o principal dos jogadores fica intacto).
+    let current = free_lamports(&a.division.to_account_info())?;
+    let prize = current.saturating_sub(a.division.total_principal);
+
+    let shares: &[u64] = if fourth.is_some() { &SP_PODIUM4_BPS } else { &SP_PODIUM3_BPS };
+    let mut podium = [0u64; 4];
+    for (i, b) in shares.iter().enumerate() {
+        podium[i] = bps(prize, *b)?;
+    }
+    let wc = bps(prize, SP_WORLD_CUP_BPS)?;
+    let paid: u64 = podium.iter().sum::<u64>() + wc;
+    let treasury = prize.checked_sub(paid).ok_or(VaultError::Overflow)?; // 20% + poeira
+
+    let accounts = ctx.accounts;
+    if wc > 0 {
+        accounts.division.sub_lamports(wc)?;
+        accounts.world_cup.add_lamports(wc)?;
+    }
+    if treasury > 0 {
+        accounts.division.sub_lamports(treasury)?;
+        accounts.treasury.add_lamports(treasury)?;
+    }
+    accounts.world_cup.total_received = accounts.world_cup.total_received.checked_add(wc).ok_or(VaultError::Overflow)?;
+
+    accounts.first.prize = podium[0];
+    accounts.second.prize = podium[1];
+    accounts.third.prize = podium[2];
+    if let Some(mut p4) = fourth {
+        p4.prize = podium[3];
+        p4.exit(&crate::ID)?;
+    }
+
+    let d = &mut accounts.division;
+    d.settled = true;
+    d.total_yield = prize;
+    d.winners = [accounts.first.owner, accounts.second.owner, accounts.third.owner];
+    d.prizes = [podium[0], podium[1], podium[2]];
+
+    msg!(
+        "settle_sponsored: premio={} 1o={} 2o={} 3o={} 4o={} copa={} plataforma={}",
+        prize, podium[0], podium[1], podium[2], podium[3], wc, treasury
+    );
     Ok(())
 }
 

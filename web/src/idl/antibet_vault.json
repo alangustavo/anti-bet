@@ -487,6 +487,115 @@
       "args": []
     },
     {
+      "name": "settle_sponsored",
+      "docs": [
+        "Encerra uma liga patrocinada (division = 4): 70% pódio (3 ou 4), 10% Copa, 20% plataforma.",
+        "O 4º colocado, se houver, vai em remaining_accounts[0]."
+      ],
+      "discriminator": [
+        93,
+        236,
+        83,
+        58,
+        60,
+        58,
+        119,
+        58
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "signer": true,
+          "relations": [
+            "division"
+          ]
+        },
+        {
+          "name": "division",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  100,
+                  105,
+                  118,
+                  105,
+                  115,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "division.league_id",
+                "account": "DivisionVault"
+              }
+            ]
+          }
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "world_cup",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  119,
+                  111,
+                  114,
+                  108,
+                  100,
+                  95,
+                  99,
+                  117,
+                  112
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "treasury",
+          "writable": true
+        },
+        {
+          "name": "first",
+          "writable": true
+        },
+        {
+          "name": "second",
+          "writable": true
+        },
+        {
+          "name": "third",
+          "writable": true
+        }
+      ],
+      "args": []
+    },
+    {
       "name": "withdraw",
       "docs": [
         "Devolve 100% do principal (+ prêmio, se houver) ao dono e fecha a conta do jogador."
@@ -714,7 +823,7 @@
           {
             "name": "division",
             "docs": [
-              "0 = D, 1 = C, 2 = B, 3 = A."
+              "0 = D, 1 = C, 2 = B, 3 = A; 4 = liga patrocinada (prêmio 70/20/10)."
             ],
             "type": "u8"
           },

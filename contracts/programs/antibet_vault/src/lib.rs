@@ -47,6 +47,12 @@ pub mod antibet_vault {
         instructions::league::handle_settle(ctx)
     }
 
+    /// Encerra uma liga patrocinada (division = 4): 70% pódio (3 ou 4), 10% Copa, 20% plataforma.
+    /// O 4º colocado, se houver, vai em remaining_accounts[0].
+    pub fn settle_sponsored<'info>(ctx: Context<'info, Settle<'info>>) -> Result<()> {
+        instructions::league::handle_settle_sponsored(ctx)
+    }
+
     /// Devolve 100% do principal (+ prêmio, se houver) ao dono e fecha a conta do jogador.
     pub fn withdraw(ctx: Context<Withdraw>) -> Result<()> {
         instructions::league::handle_withdraw(ctx)

@@ -31,7 +31,7 @@ Football bettors spend hours studying odds, form and line-ups. For a few, that s
 
 ### Sponsored leagues (next)
 
-The sponsorship side grows into a **marketplace of leagues funded by investors**. A sponsor creates a league, picks its coins and puts up the prize. Leagues can be **general** or follow a **narrative**: AI, DePIN, memecoins, RWA. For example, a sponsor can open an *AI League* with a **US$ 1,000 prize** for the best coach on the AI coins the league selected. Anyone with savings in the Anti-Bet vault gets access to these leagues, and their principal stays protected. Sponsors get what they pay for: a live view of how many analysts read their sector, and who reads it best.
+The sponsorship side grows into a **marketplace of leagues funded by investors**. A sponsor creates a league, picks its coins, sets how long it runs (a week, a month, a full season) and invites the coaches, choosing from invitations and applications. Leagues can be **general** or follow a **narrative**: tokenized stocks (RWA), AI, DePIN, memecoins. The sponsor's prize is split **70% to the podium (top 3 or 4), 20% to the platform and 10% to the World Cup vault**. For example, a *Tokenized Stocks League* for one month with a **US$ 1,000 prize**. Anyone with savings in the Anti-Bet vault can apply, and their principal stays protected. Sponsors get what they pay for: a live view of who reads their sector best. The app already lets you **simulate both sides**: a player's first deposit (what it unlocks) and an investor creating a league, with live CoinGecko data for the chosen coins and real last-season numbers for the applicants.
 
 ## Try it in 2 minutes (judges)
 
@@ -166,7 +166,7 @@ Next steps:
 - Persistent leagues with real players, a general ranking, and the bimonthly calendar on-chain.
 - Solana Mobile Wallet Adapter for Seeker, and Blinks for friendly invites.
 - On-chain sponsorship contracts.
-- Sponsored leagues: general or narrative (AI, DePIN, memecoins, RWA), with the sponsor's own coin list and prize, open to everyone with savings in the vault.
+- Sponsored leagues on-chain: general or narrative (tokenized stocks, AI, DePIN, memecoins), with the sponsor's coin list, duration, invited coaches and a 70/20/10 prize split, open to everyone with savings in the vault.
 
 ## License
 

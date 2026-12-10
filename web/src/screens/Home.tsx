@@ -9,6 +9,7 @@ import { fmtPct, fmtUsd } from '../lib/squad';
 import { haptic } from '../lib/fx';
 import { Trophy } from '../components/Trophy';
 import { useI18n } from '../lib/i18n';
+import { DepositCard, SponsoredLeagues } from '../components/Sims';
 
 function Ticker() {
   const { assets } = useGame();
@@ -127,6 +128,7 @@ export default function Home() {
       </motion.section>
 
       <div className="stack mt16">
+        <DepositCard />
         <WorldCupVaultCard />
 
         <motion.button variants={rise} className="cta-tile" onClick={() => (haptic.tap(), go('demo'))}>
@@ -176,23 +178,7 @@ export default function Home() {
           </div>
         </motion.div>
 
-        <motion.div variants={rise} className="card gold-glow">
-          <div className="row between">
-            <h3>{t.home.leaguesTitle}</h3>
-            <span className="chip gold">{t.home.leaguesSoon}</span>
-          </div>
-          <p className="muted small" style={{ margin: '6px 0 10px' }}>{t.home.leaguesText}</p>
-          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            {t.home.leaguesThemes.map((x) => (
-              <span key={x} className="chip">{x}</span>
-            ))}
-          </div>
-          <div className="tip mt12">
-            <span>🏆</span>
-            <span>{t.home.leaguesExample}</span>
-          </div>
-          <p className="muted small" style={{ margin: '10px 0 0' }}>{t.home.leaguesAccess}</p>
-        </motion.div>
+        <SponsoredLeagues />
 
         <motion.div variants={rise} className="card">
           <div className="row between">

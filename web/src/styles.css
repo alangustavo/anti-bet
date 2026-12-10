@@ -1763,3 +1763,28 @@ input[type='range'] {
   height: 100%;
   border-radius: 999px;
 }
+
+/* Simulações da Home: primeiro depósito e criação de liga patrocinada */
+.deposit-tile { border-color: rgba(200, 255, 61, 0.35); }
+.amount-chip, .theme-chip, .prize-chip { cursor: pointer; }
+.coin-pick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; max-height: 260px; overflow-y: auto; }
+.coin-pick .coin {
+  display: grid; grid-template-columns: 18px 20px 1fr auto; align-items: center; gap: 6px;
+  padding: 7px 8px; border-radius: 10px; border: 1px solid var(--line, rgba(255,255,255,.08));
+  background: rgba(255,255,255,.03); color: var(--ice); font: inherit; text-align: left; cursor: pointer;
+}
+.coin-pick .coin.on { border-color: rgba(255, 200, 60, .6); background: rgba(255, 200, 60, .08); }
+.coin-pick .coin img { width: 20px; height: 20px; border-radius: 50%; }
+.coin-pick .coin .check { color: var(--gold); font-weight: 800; }
+.sim-league { padding: 6px 10px; border-radius: 10px; background: rgba(255, 200, 60, .07); }
+.league-preview { border-color: rgba(255, 200, 60, .35); }
+.applicants { display: grid; gap: 6px; max-height: 280px; overflow-y: auto; }
+.applicant {
+  display: grid; grid-template-columns: 18px 26px 1fr; align-items: center; gap: 8px; padding: 6px 8px;
+  border-radius: 10px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03);
+  color: var(--ice); font: inherit; text-align: left; cursor: pointer;
+}
+.applicant.on { border-color: rgba(200, 255, 61, .55); background: rgba(200, 255, 61, .07); }
+.applicant .check { color: var(--lime); font-weight: 800; }
+.applicant .who { display: grid; }
+.duration-chip, .size-chip, .podium-chip { cursor: pointer; }

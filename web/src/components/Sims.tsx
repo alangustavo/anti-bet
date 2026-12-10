@@ -1,0 +1,454 @@
+// Simulações da Home: o primeiro depósito no cofre e o investidor criando uma liga patrocinada.
+// Nada aqui assina transação nem move valor: o estado fica só no localStorage do aparelho.
+import { motion } from 'motion/react';
+import { useEffect, useMemo, useState } from 'react';
+import { coachDossier, DIVISION_ORDER, DIVISIONS, fundedUpTo, LEAGUE } from '@engine';
+import { useGame } from '../lib/store';
+import { useI18n } from '../lib/i18n';
+import { fmtPct, USER_CLUB } from '../lib/squad';
+import { cg } from '../lib/market';
+import { useSeasonHistory } from '../screens/Sponsor';
+import { haptic } from '../lib/fx';
+import { CgCredit, Crest, Sheet, rise } from './ui';
+
+const usd = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 2 : 0 })}`;
+const load = <T,>(k: string, d: T): T => {
+  try {
+    return (JSON.parse(localStorage.getItem(k) ?? 'null') as T) ?? d;
+  } catch {
+    return d;
+  }
+};
+const save = (k: string, v: unknown) => localStorage.setItem(k, JSON.stringify(v));
+
+/* ───────────────────────── Primeiro depósito ───────────────────────── */
+
+const DEP_KEY = 'antibet:sim:deposit:v1';
+const AMOUNTS = [10, 25, 50, 100, 200, 500, 1000, 2500];
+/** Rendimento ilustrativo, o mesmo usado na liquidação da demo on-chain. */
+const APY = 0.07;
+
+export function DepositCard() {
+  const { t } = useI18n();
+  const { notify } = useGame();
+  const [locked, setLocked] = useState<number | null>(() => load<number | null>(DEP_KEY, null));
+  const [open, setOpen] = useState(false);
+  const [amount, setAmount] = useState(locked ?? 50);
+  const division = (id: string) => t.home.divisionName(id);
+  const entry = DIVISION_ORDER[0]!;
+  const top = fundedUpTo(amount);
+  const seasonYield = amount * APY * (LEAGUE.rounds / 365);
+
+  const confirm = () => {
+    haptic.goal();
+    save(DEP_KEY, amount);
+    setLocked(amount);
+    setOpen(false);
+    notify(t.sim.depDone);
+  };
+
+  return (
+    <>
+      <motion.button variants={rise} className="cta-tile deposit-tile" onClick={() => (haptic.tap(), setOpen(true))}>
+        {locked === null ? (
+          <>
+            <div className="eyebrow lime">{t.sim.badge}</div>
+            <h3 className="mt8">{t.sim.depCta}</h3>
+            <p className="muted small" style={{ margin: '4px 0 0', maxWidth: 270 }}>{t.sim.depCtaText}</p>
+          </>
+        ) : (
+          <>
+            <div className="eyebrow lime">{t.sim.depMine} · {t.sim.badge}</div>
+            <h3 className="mt8 mono">{t.sim.depLocked(usd(locked), division(entry))}</h3>
+            <p className="muted small" style={{ margin: '4px 0 0' }}>{t.sim.depChange} →</p>
+          </>
+        )}
+        <div className="big-ico" style={{ fontSize: 40 }}>🔐</div>
+      </motion.button>
+
+      <Sheet open={open} onClose={() => setOpen(false)}>
+        <div className="stack" style={{ gap: 14 }}>
+          <div>
+            <span className="chip lime">{t.sim.badge}</span>
+            <h2 className="mt8">{t.sim.depTitle}</h2>
+          </div>
+          <div>
+            <div className="eyebrow">{t.sim.depAmount}</div>
+            <div className="row mt8" style={{ gap: 6, flexWrap: 'wrap' }}>
+              {AMOUNTS.map((a) => (
+                <button key={a} className={`chip amount-chip ${amount === a ? 'lime' : ''}`} onClick={() => (haptic.tap(), setAmount(a))}>
+                  {usd(a)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <motion.div key={amount} className="card" initial={{ opacity: 0.4, y: 6 }} animate={{ opacity: 1, y: 0 }}>
+            <div className="amount mono">{usd(amount)}</div>
+            <p className="small" style={{ margin: '8px 0 0' }}>
+              <b>{t.sim.depStart(division(entry))}</b> {top && top !== entry ? t.sim.depCovers(division(top)) : ''}
+            </p>
+            <p className="muted small" style={{ margin: '6px 0 0' }}>{t.sim.depYield(usd(seasonYield))}</p>
+            <div className="ladder mt12">
+              {[...DIVISION_ORDER].reverse().map((id) => {
+                const ok = amount >= DIVISIONS[id].minLockedUsd;
+                return (
+                  <div key={id} className={`rung ${id === entry ? 'current' : ''}`} style={{ opacity: ok ? 1 : 0.45 }}>
+                    <b>{division(id)}</b>
+                    <span className="small mono">
+                      {ok ? '✓' : '🔒'} {usd(DIVISIONS[id].minLockedUsd)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="muted small" style={{ margin: '8px 0 0' }}>{t.sim.depMin(usd(DIVISIONS[entry].minLockedUsd))}</p>
+          </motion.div>
+          <div>
+            <div className="eyebrow">{t.sim.depUnlocks}</div>
+            <div className="stack mt8" style={{ gap: 6 }}>
+              {t.sim.depItems.map((x) => (
+                <div key={x} className="small">{x}</div>
+              ))}
+            </div>
+          </div>
+          <button className="btn primary block" onClick={confirm}>{t.sim.depConfirm(usd(amount))}</button>
+        </div>
+      </Sheet>
+    </>
+  );
+}
+
+/* ───────────────────────── Liga patrocinada ───────────────────────── */
+
+const LG_KEY = 'antibet:sim:leagues:v2';
+/** Narrativa → categoria da CoinGecko (null = Top 100 geral). */
+const THEMES: Record<string, string | null> = {
+  stocks: 'tokenized-stock',
+  ai: 'artificial-intelligence',
+  depin: 'depin',
+  meme: 'meme-token',
+  rwa: 'real-world-assets-rwa',
+  defi: 'decentralized-finance-defi',
+  gaming: 'gaming',
+  l1: 'layer-1',
+  general: null,
+};
+const DURATIONS = [7, 14, 30, 38];
+const SIZES = [8, 12, 20];
+const PRIZES = [250, 1000, 5000];
+/** 70% do prêmio vai para o pódio; 20% plataforma; 10% Mundial (padrão aprovado). */
+const PODIUM_SHARES: Record<number, number[]> = { 3: [0.35, 0.21, 0.14], 4: [0.28, 0.21, 0.14, 0.07] };
+const PLATFORM = 0.2;
+const WORLD_CUP_SHARE = 0.1;
+const MIN_COINS = 4;
+const MAX_COINS_SHOWN = 16;
+
+interface Coin {
+  id: string;
+  symbol: string;
+  image: string;
+  change24h: number;
+  change7d: number;
+  mcap: number;
+}
+interface CgCoin {
+  id: string;
+  symbol: string;
+  image: string;
+  market_cap: number;
+  price_change_percentage_24h: number | null;
+  price_change_percentage_7d_in_currency?: number | null;
+}
+interface SimLeague {
+  theme: string;
+  coins: number;
+  days: number;
+  prize: number;
+}
+
+const change7d = (s: number[]) => (s.length > 1 && s[0]! > 0 ? s.at(-1)! / s[0]! - 1 : 0);
+const categoryCache = new Map<string, Coin[]>();
+
+/** Moedas da narrativa direto da categoria da CoinGecko (inclui ações tokenizadas fora do Top 100). */
+function useThemeCoins(theme: string, open: boolean): Coin[] | null {
+  const { assets } = useGame();
+  const cat = THEMES[theme];
+  const [coins, setCoins] = useState<Coin[] | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    if (!cat) {
+      setCoins(assets.map((a) => ({ id: a.id, symbol: a.symbol, image: a.image, change24h: a.change24h, change7d: change7d(a.sparkline), mcap: a.mcap })));
+      return;
+    }
+    const hit = categoryCache.get(cat);
+    if (hit) return setCoins(hit);
+    setCoins(null);
+    let alive = true;
+    cg<CgCoin[]>('markets', { category: cat, per_page: '50' })
+      .then((list) => {
+        // Ações tokenizadas vêm de mais de um emissor (NVDAX, NVDAB, NVDAON...): fica uma por ação.
+        const key = (sym: string) => (cat === 'tokenized-stock' ? sym.toLowerCase().replace(/(on|[xb])$/, '') : sym.toLowerCase());
+        const seen = new Set<string>();
+        const out = [...list]
+          .sort((x, y) => y.market_cap - x.market_cap)
+          .filter((m) => m.market_cap > 0 && !seen.has(key(m.symbol)) && seen.add(key(m.symbol)))
+          .map((m) => ({
+            id: m.id,
+            symbol: m.symbol.toUpperCase(),
+            image: m.image,
+            change24h: (m.price_change_percentage_24h ?? 0) / 100,
+            change7d: (m.price_change_percentage_7d_in_currency ?? 0) / 100,
+            mcap: m.market_cap,
+          }));
+        categoryCache.set(cat, out);
+        if (alive) setCoins(out);
+      })
+      .catch(() => alive && setCoins([]));
+    return () => {
+      alive = false;
+    };
+  }, [cat, open, assets]);
+  return coins ? [...coins].sort((a, b) => b.mcap - a.mcap).slice(0, MAX_COINS_SHOWN) : null;
+}
+
+/** Candidatos: técnicos da última temporada real (38 dias da CoinGecko), do mais consistente ao menos. */
+function Applicants({ size, invited, setInvited }: { size: number; invited: string[]; setInvited: (v: string[]) => void }) {
+  const { t, club } = useI18n();
+  const { season, progress } = useSeasonHistory();
+  const ranked = useMemo(() => {
+    if (!season) return [];
+    return Object.entries(season.lineups)
+      .filter(([id]) => id !== USER_CLUB)
+      .map(([id, l]) => ({ id, d: coachDossier(l, season.returns, () => 'other') }))
+      .sort((a, b) => b.d.consistency - a.d.consistency)
+      .slice(0, 24);
+  }, [season]);
+  if (!season)
+    return (
+      <p className="muted small">
+        {t.sim.lgLoadingCoaches} {progress[1] ? `${progress[0]}/${progress[1]}` : ''}
+      </p>
+    );
+  const toggle = (id: string) => {
+    haptic.tap();
+    setInvited(invited.includes(id) ? invited.filter((x) => x !== id) : invited.length < size ? [...invited, id] : invited);
+  };
+  return (
+    <>
+      <div className="row between mt8">
+        <button className="chip lime" onClick={() => (haptic.tap(), setInvited(ranked.slice(0, size).map((r) => r.id)))}>{t.sim.lgInviteTop(size)}</button>
+        <span className="small mono">{t.sim.lgInvited(invited.length, size)}</span>
+      </div>
+      <div className="applicants mt8">
+        {ranked.map(({ id, d }) => {
+          const on = invited.includes(id);
+          return (
+            <button key={id} className={`applicant ${on ? 'on' : ''}`} onClick={() => toggle(id)}>
+              <span className="check">{on ? '✓' : '+'}</span>
+              <Crest club={id} size={26} />
+              <span className="who">
+                <b>{club(id)}</b>
+                <span className="muted small">{t.sim.lgStats(fmtPct(d.totalReturn, 1), d.consistency.toFixed(2))}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+export function SponsoredLeagues() {
+  const { t, lang } = useI18n();
+  const { notify } = useGame();
+  const [open, setOpen] = useState(false);
+  const [mine, setMine] = useState<SimLeague[]>(() => load<SimLeague[]>(LG_KEY, []));
+  const [theme, setTheme] = useState('stocks');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [days, setDays] = useState(30);
+  const [size, setSize] = useState(8);
+  const [invited, setInvited] = useState<string[]>([]);
+  const [podium, setPodium] = useState(3);
+  const [prize, setPrize] = useState(1000);
+  const coins = useThemeCoins(theme, open);
+
+  // Trocar de narrativa sugere as 8 maiores moedas dela.
+  useEffect(() => setPicked(coins ? coins.slice(0, 8).map((c) => c.id) : []), [coins === null, theme]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setInvited((v) => v.slice(0, size)), [size]);
+
+  const sel = (coins ?? []).filter((c) => picked.includes(c.id));
+  const avg = (f: (c: Coin) => number) => (sel.length ? sel.reduce((s, c) => s + f(c), 0) / sel.length : 0);
+  const name = t.sim.lgName(t.sim.themeNames[theme] ?? theme);
+  const fmtDate = (d: Date) => d.toLocaleDateString(lang === 'pt' ? 'pt-BR' : 'en-US', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const start = new Date(Math.ceil(Date.now() / 86_400_000) * 86_400_000);
+  const end = new Date(start.getTime() + (days - 1) * 86_400_000);
+  const ready = picked.length >= MIN_COINS && invited.length === size;
+
+  const launch = () => {
+    haptic.goal();
+    const next = [{ theme, coins: picked.length, days, prize }, ...mine].slice(0, 3);
+    save(LG_KEY, next);
+    setMine(next);
+    setOpen(false);
+    notify(t.sim.lgDone);
+  };
+
+  return (
+    <motion.div variants={rise} className="card gold-glow leagues-card">
+      <div className="row between">
+        <h3>{t.home.leaguesTitle}</h3>
+        <span className="chip gold">{t.home.leaguesSoon}</span>
+      </div>
+      <p className="muted small" style={{ margin: '6px 0 10px' }}>{t.home.leaguesText}</p>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        {t.home.leaguesThemes.map((x) => (
+          <span key={x} className="chip">{x}</span>
+        ))}
+      </div>
+      <div className="tip mt12">
+        <span>🏆</span>
+        <span>{t.home.leaguesExample}</span>
+      </div>
+      <p className="muted small" style={{ margin: '10px 0 0' }}>{t.home.leaguesAccess}</p>
+
+      {mine.length > 0 && (
+        <div className="stack mt12" style={{ gap: 6 }}>
+          <div className="eyebrow">{t.sim.lgMine} · {t.sim.badge}</div>
+          {mine.map((l, i) => (
+            <div key={i} className="row between small sim-league">
+              <b>{t.sim.lgName(t.sim.themeNames[l.theme] ?? l.theme)}</b>
+              <span className="muted mono">{t.sim.lgSummary(l.coins, usd(l.prize), l.days)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <button className="btn gold block mt12" onClick={() => (haptic.tap(), setOpen(true))}>{t.sim.lgCta}</button>
+
+      <Sheet open={open} onClose={() => setOpen(false)}>
+        <div className="stack" style={{ gap: 16 }}>
+          <div>
+            <span className="chip lime">{t.sim.badge}</span>
+            <h2 className="mt8">{t.sim.lgTitle}</h2>
+          </div>
+
+          <section data-step="1">
+            <div className="eyebrow">{t.sim.lgStep1}</div>
+            <div className="row mt8" style={{ gap: 6, flexWrap: 'wrap' }}>
+              {Object.keys(THEMES).map((k) => (
+                <button key={k} className={`chip theme-chip ${theme === k ? 'gold' : ''}`} data-theme={k} onClick={() => (haptic.tap(), setTheme(k))}>
+                  {t.sim.themes[k]}
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section data-step="2">
+            <div className="eyebrow">{t.sim.lgStep2}</div>
+            <p className="muted small" style={{ margin: '4px 0 8px' }}>{t.sim.lgStep2Text(picked.length)}</p>
+            {coins === null ? (
+              <div className="skeleton" style={{ height: 120 }} />
+            ) : coins.length === 0 ? (
+              <p className="small">{t.sim.lgNone}</p>
+            ) : (
+              <div className="coin-pick">
+                {coins.map((c) => {
+                  const on = picked.includes(c.id);
+                  return (
+                    <button key={c.id} className={`coin ${on ? 'on' : ''}`} onClick={() => (haptic.tap(), setPicked((p) => (on ? p.filter((x) => x !== c.id) : [...p, c.id])))}>
+                      <span className="check">{on ? '✓' : ''}</span>
+                      <img src={c.image} alt="" />
+                      <b>{c.symbol}</b>
+                      <span className={`mono small ${c.change7d >= 0 ? 'up' : 'down'}`}>{fmtPct(c.change7d, 1)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+            <CgCredit />
+          </section>
+
+          <section data-step="3">
+            <div className="eyebrow">{t.sim.lgStep3}</div>
+            <div className="row mt8" style={{ gap: 6, flexWrap: 'wrap' }}>
+              {DURATIONS.map((d) => (
+                <button key={d} className={`chip duration-chip ${days === d ? 'gold' : ''}`} onClick={() => (haptic.tap(), setDays(d))}>
+                  {t.sim.durations[d]}
+                </button>
+              ))}
+            </div>
+            <p className="muted small mono" style={{ margin: '6px 0 0' }}>{t.sim.lgRuns(fmtDate(start), fmtDate(end), days)}</p>
+          </section>
+
+          <section data-step="4">
+            <div className="eyebrow">{t.sim.lgStep4}</div>
+            <p className="muted small" style={{ margin: '4px 0 6px' }}>{t.sim.lgStep4Text}</p>
+            <div className="row" style={{ gap: 6, alignItems: 'center' }}>
+              <span className="small muted">{t.sim.lgSize}</span>
+              {SIZES.map((n) => (
+                <button key={n} className={`chip size-chip ${size === n ? 'gold' : ''}`} onClick={() => (haptic.tap(), setSize(n))}>
+                  {n}
+                </button>
+              ))}
+            </div>
+            {open && <Applicants size={size} invited={invited} setInvited={setInvited} />}
+          </section>
+
+          <section data-step="5">
+            <div className="eyebrow">{t.sim.lgStep5}</div>
+            <div className="row mt8" style={{ gap: 6 }}>
+              {PRIZES.map((p) => (
+                <button key={p} className={`chip prize-chip ${prize === p ? 'gold' : ''}`} style={{ padding: '6px 14px', fontSize: 14 }} onClick={() => (haptic.tap(), setPrize(p))}>
+                  {usd(p)}
+                </button>
+              ))}
+            </div>
+            <div className="row mt8" style={{ gap: 6, alignItems: 'center' }}>
+              <span className="small muted">{t.sim.lgPodium}</span>
+              {[3, 4].map((n) => (
+                <button key={n} className={`chip podium-chip ${podium === n ? 'gold' : ''}`} onClick={() => (haptic.tap(), setPodium(n))}>
+                  {n}
+                </button>
+              ))}
+            </div>
+            <p className="small" style={{ margin: '8px 0 4px' }}><b>{t.sim.lgSplit}</b></p>
+            <div className="split">
+              {[
+                ...PODIUM_SHARES[podium]!.map((sh, i) => [t.sim.lgPlace(i + 1), sh, i === 0 ? 'var(--gold)' : 'var(--ice)'] as const),
+                [t.sim.lgPlatform, PLATFORM, 'var(--muted)'] as const,
+                [t.sim.lgWorldCup, WORLD_CUP_SHARE, 'var(--lime)'] as const,
+              ].map(([label, sh, color]) => (
+                <div className="bar" key={label}>
+                  <span>{label}</span>
+                  <div className="track">
+                    <div className="fill" style={{ background: color, width: `${(sh / 0.35) * 100}%` }} />
+                  </div>
+                  <span className="mono" style={{ textAlign: 'right' }}>{usd(prize * sh)}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <div className="card league-preview">
+            <div className="row between">
+              <h3>{name}</h3>
+              <span className="chip gold mono">{usd(prize)}</span>
+            </div>
+            <p className="small mono" style={{ margin: '6px 0 0' }}>{t.sim.lgSummary(picked.length, usd(prize), days)} · {t.sim.lgInvited(invited.length, size)}</p>
+            <div className="eyebrow mt8">{t.sim.lgPreview}</div>
+            <div className="row mt8" style={{ gap: 16 }}>
+              <span className="small">
+                {t.sim.lgAvg24} <b className={`mono ${avg((c) => c.change24h) >= 0 ? 'up' : 'down'}`}>{fmtPct(avg((c) => c.change24h))}</b>
+              </span>
+              <span className="small">
+                {t.sim.lgAvg7} <b className={`mono ${avg((c) => c.change7d) >= 0 ? 'up' : 'down'}`}>{fmtPct(avg((c) => c.change7d))}</b>
+              </span>
+            </div>
+            <p className="muted small" style={{ margin: '8px 0 0' }}>{t.sim.lgOpen}</p>
+          </div>
+
+          <button className="btn primary block launch-league" disabled={!ready} onClick={launch}>{t.sim.lgLaunch(usd(prize))}</button>
+        </div>
+      </Sheet>
+    </motion.div>
+  );
+}

@@ -69,7 +69,7 @@ function useContracts() {
 }
 
 /** Histórico da temporada: reaproveita o do Modo Demo ou monta um com 38 dias reais. */
-function useSeasonHistory() {
+export function useSeasonHistory() {
   const { assets, lineup, lastSeason, setLastSeason } = useGame();
   const [progress, setProgress] = useState<[number, number]>([0, 0]);
   const [err, setErr] = useState<string | null>(null);

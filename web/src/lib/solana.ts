@@ -274,7 +274,7 @@ export async function sendViaWallet(conn: Connection, send: WalletSend, feePayer
   const vtx = new VersionedTransaction(tx.compileMessage());
   if (extra.length) vtx.sign(extra);
   // Android: sessão MWA própria (o Phantom recusa a reautorização do adaptador padrão).
-  const sig = viaMwa ? await mwaSignAndSend(feePayer, vtx) : await send(vtx, conn, { preflightCommitment: 'confirmed' });
+  const sig = viaMwa ? await mwaSignAndSend(feePayer, vtx, conn) : await send(vtx, conn, { preflightCommitment: 'confirmed' });
   const res = await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
   if (res.value.err) throw new Error(`transaction failed: ${JSON.stringify(res.value.err)}`);
   return sig;

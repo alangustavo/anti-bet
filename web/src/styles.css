@@ -1822,4 +1822,4 @@ input[type='range'] {
 .signin-connect .wallet-adapter-button { width: 100%; justify-content: center; border-radius: 16px; background: var(--lime, #c8ff3d); color: #0b1a10; font-weight: 750; }
 .signin-log { margin: 10px 0 0; padding: 8px 10px; border-radius: 10px; background: rgba(0,0,0,.35); font-size: 11px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; opacity: .8; }
 /* Ação principal de um painel sempre visível, mesmo com o conteúdo rolando. */
-.sheet .sheet-cta { position: sticky; bottom: calc(-24px - env(safe-area-inset-bottom)); z-index: 2; margin: 0 -18px calc(-24px - env(safe-area-inset-bottom)); padding: 12px 18px calc(16px + env(safe-area-inset-bottom)); background: linear-gradient(180deg, rgba(8, 22, 17, 0) 0, #081611 18px); }
+.sheet .sheet-cta { position: sticky; bottom: 0; z-index: 2; margin: 0 -18px; padding: 12px 18px 4px; background: linear-gradient(180deg, rgba(8, 22, 17, 0) 0, #081611 18px); }

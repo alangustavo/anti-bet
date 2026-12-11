@@ -5,7 +5,7 @@
 // revogando a autorização: a carteira abre e nenhum pedido aparece. Aqui cada assinatura abre uma
 // sessão nova com `authorize` (que o Phantom aceita) e assina dentro dela, numa única ida à carteira.
 import { transact, type Web3MobileWallet } from '@solana-mobile/mobile-wallet-adapter-protocol-web3js';
-import { PublicKey, type VersionedTransaction } from '@solana/web3.js';
+import { PublicKey, type Connection, type VersionedTransaction } from '@solana/web3.js';
 import { Buffer } from 'buffer';
 
 export const MWA_NAME = 'Mobile Wallet Adapter';
@@ -34,8 +34,11 @@ export function mwaSignTransaction(expected: PublicKey, tx: VersionedTransaction
   return mwaSession(expected, (w) => w.signTransactions({ transactions: [tx] })).then(([signed]) => signed);
 }
 
-/** Assina e envia pela carteira; devolve a assinatura (base58) da transação. */
-export async function mwaSignAndSend(expected: PublicKey, tx: VersionedTransaction): Promise<string> {
-  const [sig] = await mwaSession(expected, (w) => w.signAndSendTransactions({ transactions: [tx], commitment: 'confirmed' }));
-  return sig;
+/**
+ * Assina pela carteira e envia pelo RPC do site (devnet). Não usa signAndSendTransactions: nele
+ * quem envia é a carteira, pela rede em que ela estiver (o Phantom em mainnet nunca conclui).
+ */
+export async function mwaSignAndSend(expected: PublicKey, tx: VersionedTransaction, conn: Connection): Promise<string> {
+  const signed = await mwaSignTransaction(expected, tx);
+  return conn.sendRawTransaction(signed.serialize(), { preflightCommitment: 'confirmed' });
 }

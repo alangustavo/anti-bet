@@ -1,6 +1,7 @@
 // Simulações da Home: o primeiro depósito no cofre e o investidor criando uma liga patrocinada.
 // Sem login, nada assina transação: o estado fica no localStorage. Com a carteira conectada e
 // assinada, o primeiro depósito vira uma transação real no devnet (cofres de entrada da Temporada 1).
+import { WalletBalance } from './Balance';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { coachDossier, DIVISION_ORDER, DIVISIONS, fundedUpTo, SEASON } from '@engine';
@@ -80,7 +81,8 @@ function useDemoChain(enabled: boolean, auth: WalletAuth | null) {
   return { balance, vault, league, refresh: () => setTick((x) => x + 1) };
 }
 
-export function DepositCard() {
+/** `autoOpen`: abre o depósito já na montagem (Demo sem depósito). `onDeposited`: avisa quem embute o card. */
+export function DepositCard({ autoOpen = false, onDeposited }: { autoOpen?: boolean; onDeposited?: () => void } = {}) {
   const { t } = useI18n();
   const { notify, go } = useGame();
   const profile = useProfile();
@@ -91,7 +93,7 @@ export function DepositCard() {
   // Cofre aberto pela patrocinadora, esperando a assinatura do usuário (segundo toque).
   const [ready, setReady] = useState<{ leagueId: bigint; usd: number } | null>(null);
   const [locked, setLocked] = useState<number | null>(() => load<number | null>(DEP_KEY, null));
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpen);
   const [amount, setAmount] = useState(locked ?? 50);
   const [sending, setSending] = useState(false);
   const [sig, setSig] = useState<string | null>(null);
@@ -135,6 +137,7 @@ export function DepositCard() {
       setSig(s);
       notify(t.sim.realDone);
       chain.refresh();
+      onDeposited?.();
     };
     try {
       if (ready && ready.usd === pick) return await deposit(ready.leagueId);
@@ -167,6 +170,7 @@ export function DepositCard() {
             <div className="eyebrow lime">{t.sim.depMine} · {t.sim.realBadge}</div>
             <h3 className="mt8 mono">{t.sim.realLocked(usd(mine.usd), division(entry))}</h3>
             <p className="muted small" style={{ margin: '4px 0 0' }}>{solStr(mine.lamports)} SOL · {t.sim.realUntil}</p>
+            <p style={{ margin: '4px 0 0' }}><WalletBalance refreshKey={sig} /></p>
           </>
         ) : !real && locked !== null ? (
           <>
@@ -214,7 +218,7 @@ export function DepositCard() {
             {real ? (
               <div className="mt12" style={{ display: 'grid', gap: 4 }}>
                 {chain.league && <span className="small mono">{t.sim.realLeague(chain.league.id.slice(-5), chain.league.members.length, MAX_SEATS)}</span>}
-                {chain.balance !== null && <span className="small mono">{t.sim.realBalance(solStr(chain.balance))}</span>}
+                <WalletBalance refreshKey={sig} />
                 <span className="muted small">{t.sim.realUntil}</span>
               </div>
             ) : (

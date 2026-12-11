@@ -1,3 +1,5 @@
+import { WalletBalance } from '../components/Balance';
+import { DepositCard } from '../components/Sims';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
@@ -64,7 +66,7 @@ function useWalletPayer(): Payer | null {
 }
 
 export default function Demo() {
-  const { assets, lineup, loading, setLastSeason, go } = useGame();
+  const { assets, lineup, loading, setLastSeason } = useGame();
   const { t } = useI18n();
   const [phase, setPhase] = useState<Phase>('intro');
   const [progress, setProgress] = useState<[number, number]>([0, 0]);
@@ -192,11 +194,9 @@ export default function Demo() {
             <LeagueStatus mine={info.mine} last={info.last} me={publicKey?.toBase58() ?? null} />
             {err && <div className="card" style={{ borderColor: 'var(--red)' }}>⚠️ {err}</div>}
             {info.loaded && info.usd == null ? (
-              <div className="card">
-                <p className="small muted" style={{ margin: '0 0 12px' }}>{t.demo.needDeposit}</p>
-                <button className="btn primary block" onClick={() => go('home')}>
-                  {t.demo.goDeposit}
-                </button>
+              <div className="stack">
+                <p className="small muted" style={{ margin: 0 }}>{t.demo.needDeposit}</p>
+                <DepositCard autoOpen onDeposited={info.refresh} />
               </div>
             ) : (
               <button className="btn primary block" onClick={() => start()} disabled={!info.loaded || (!!info.mine && info.mine.status === 'closing' && info.mine.closer?.address !== publicKey?.toBase58())}>
@@ -575,6 +575,11 @@ function Settlement({ rank, season, shared, onClosed }: { rank: number; season: 
       )}
 
       {result && <SettlementSummary r={result} rank={rank} />}
+      {walletPayer && (
+        <p style={{ margin: '10px 0 0' }}>
+          <WalletBalance refreshKey={sigs.withdraw} />
+        </p>
+      )}
     </motion.div>
   );
 }

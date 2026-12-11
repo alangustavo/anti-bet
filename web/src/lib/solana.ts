@@ -285,6 +285,43 @@ export async function runSeasonSettlement(
   };
 }
 
+/* ───────────── Recuperar cofres bancados pela própria carteira (bug antigo da Demo) ───────────── */
+
+export interface StuckVault {
+  division: PublicKey;
+  /** Principal da carteira dentro do cofre (lamports). */
+  mine: number;
+  /** Principal total (inclui bots efêmeros, cujas chaves se perderam). */
+  total: number;
+  /** Outros jogadores do cofre, para fechar o pódio do settle. */
+  others: PublicKey[];
+}
+
+/** Cofres ainda não liquidados em que a carteira é a autoridade e tem depósito próprio. */
+export async function findStuckVaults(conn: Connection, owner: PublicKey): Promise<StuckVault[]> {
+  const vaults = await conn.getProgramAccounts(PROGRAM_ID, { filters: [{ dataSize: 214 }, { memcmp: { offset: 16, bytes: owner.toBase58() } }] });
+  const out: StuckVault[] = [];
+  for (const v of vaults) {
+    const d = v.account.data;
+    if (d[83] === 1 || d[58] === 0) continue;
+    const players = await conn.getProgramAccounts(PROGRAM_ID, { filters: [{ dataSize: PLAYER_SPACE }, { memcmp: { offset: 8, bytes: v.pubkey.toBase58() } }] });
+    const me = players.find((p) => new PublicKey(p.account.data.subarray(40, 72)).equals(owner));
+    if (!me) continue;
+    out.push({
+      division: v.pubkey,
+      mine: Number(me.account.data.readBigUInt64LE(72)),
+      total: Number(d.readBigUInt64LE(59)),
+      others: players.filter((p) => p !== me).map((p) => new PublicKey(p.account.data.subarray(40, 72))),
+    });
+  }
+  return out;
+}
+
+/** Uma assinatura: liquida o cofre (sem juros, a carteira é a autoridade) e paga o principal dela de volta. */
+export function recoverTx(owner: PublicKey, v: StuckVault): Transaction {
+  return new Transaction().add(ixSettle(owner, v.division, [owner, v.others[0]!, v.others[1]!]), ixPayout(owner, v.division, owner));
+}
+
 /** Saldo distribuível do WorldCupVault (lamports acima do rent). */
 export async function worldCupBalance(conn: Connection): Promise<number> {
   const info = await conn.getAccountInfo(WORLD_CUP, 'confirmed');

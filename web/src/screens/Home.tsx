@@ -11,6 +11,7 @@ import { Trophy } from '../components/Trophy';
 import { useI18n } from '../lib/i18n';
 import { DepositCard, SponsoredLeagues } from '../components/Sims';
 import { SignInCard } from '../components/SignIn';
+import { RecoverCard } from '../components/Recover';
 import { FlashLeague } from '../components/Flash';
 
 function Ticker() {
@@ -136,6 +137,7 @@ export default function Home() {
 
       <div className="stack mt16">
         <SignInCard />
+        <RecoverCard />
         <DepositCard />
         <WorldCupVaultCard />
 

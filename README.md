@@ -41,7 +41,7 @@ The sponsorship side grows into a **marketplace of leagues funded by investors**
 
 **With a wallet (the full loop on Solana devnet, about 3 minutes the first time):**
 
-1. **Install Phantom** as a browser extension from https://phantom.com/download (Chrome, Brave, Edge or Firefox; on Android, the Phantom app works through the Mobile Wallet Adapter). Create a new wallet: a test wallet is enough, do not use one that holds real funds.
+1. **Install Phantom** as a browser extension from https://phantom.com/download (Chrome, Brave, Edge or Firefox). Create a new wallet: a test wallet is enough, do not use one that holds real funds. **On a phone,** open the app inside **Phantom's own browser** (the search/browser tab in the Phantom app). From Chrome on Android the app also works through the Mobile Wallet Adapter, but Phantom then warns that it could not verify the app's identity: Android wallets check a calling *app's* signing certificate, which a website opened in Chrome cannot provide.
 2. **Switch Phantom to devnet:** Settings → Developer Settings → turn on **Testnet Mode** → choose **Solana Devnet**. Devnet SOL has no value.
 3. **Get free devnet SOL:** copy your address in Phantom, open https://faucet.solana.com, paste it, choose **Devnet** and request **0.5 SOL** (0.05 SOL is plenty for the Demo). The faucet is rate-limited; if it refuses, wait a little or sign in with GitHub on the faucet page for a higher limit. With the Solana CLI you can also run `solana airdrop 0.5 <YOUR_ADDRESS> --url devnet`.
 4. Open https://antibet.jornadio.com, tap **Select Wallet** → **Phantom** → **Sign in**: a free message signature (Sign-In With Solana style), no transaction. Choose **Player**. Squad, Friendly and Sponsors unlock.

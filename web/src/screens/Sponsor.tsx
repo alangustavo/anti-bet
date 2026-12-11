@@ -983,6 +983,7 @@ function CupTab({ dossiers, today }: { dossiers: Record<string, Dossier>; today:
                     </div>
                   ))}
               </div>
+              <p className="sim-seal small mt12" style={{ textAlign: 'left' }}>🔬 {t.common.simPrize}</p>
               <button className="btn ghost block mt16" onClick={() => (setPhase('setup'), setResult(null))}>{t.sponsor.newCup}</button>
             </motion.div>
           )}

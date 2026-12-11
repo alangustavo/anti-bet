@@ -593,6 +593,7 @@ export function SponsoredLeagues() {
                 </div>
               ))}
             </div>
+            <p className="sim-seal small mt8">🔬 {t.common.simPrize}</p>
           </section>
 
           <div className="card league-preview">

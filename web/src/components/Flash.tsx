@@ -54,6 +54,7 @@ const TXT: Record<Lang, Record<string, string>> = {
     lockIn: 'Próxima trava (00:00 UTC) em',
     loading: 'Buscando preços de hora em hora na CoinGecko…',
     sponsor: 'Patrocinador: Demo Capital',
+    simPrize: 'Prêmio simulado nesta tela. A liquidação na Solana já roda pela Demo, e o contrato de ligas patrocinadas (settle_sponsored) já paga o 70/20/10 na devnet; ligar esta tela a ele é o próximo passo.',
   },
   en: {
     eyebrow: '⚡ Flash League · sponsored',
@@ -76,6 +77,7 @@ const TXT: Record<Lang, Record<string, string>> = {
     lockIn: 'Next lock (00:00 UTC) in',
     loading: 'Fetching hourly prices from CoinGecko…',
     sponsor: 'Sponsor: Demo Capital',
+    simPrize: 'Prize simulated on this screen. On-chain settlement already runs in the Demo, and the sponsored-league contract (settle_sponsored) already pays the 70/20/10 on devnet; wiring this screen to it is the next step.',
   },
 };
 
@@ -257,6 +259,7 @@ export function FlashLeague() {
           <b>{L.prize}: {money(PRIZE_CENTS)}</b> · {L.split} · {L.sponsor}
         </span>
       </div>
+      <p className="sim-seal small mt8">🔬 {L.simPrize}</p>
 
       <div className="mt12">
         <div className="eyebrow">{L.yourTitle}</div>

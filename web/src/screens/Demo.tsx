@@ -31,19 +31,19 @@ function useLeagueInfo() {
   const { connection } = useConnection();
   const { publicKey } = useWallet();
   const profile = useProfile();
-  const [info, setInfo] = useState<{ mine: SharedLeague | null; last: SharedLeague | null; usd: number | null }>({ mine: null, last: null, usd: null });
+  const [info, setInfo] = useState<{ mine: SharedLeague | null; last: SharedLeague | null; usd: number | null; loaded: boolean }>({ mine: null, last: null, usd: null, loaded: false });
   const [tick, setTick] = useState(0);
   useEffect(() => {
-    if (!publicKey || !profile.signedIn) return setInfo({ mine: null, last: null, usd: null });
+    if (!publicKey || !profile.signedIn) return setInfo({ mine: null, last: null, usd: null, loaded: false });
     let alive = true;
     const v = loadDemoVault(publicKey);
     Promise.all([leagueState(publicKey.toBase58()), v ? demoVaultLocked(connection, publicKey, v) : Promise.resolve(false)])
       .then(([st, locked]) => {
         if (!alive) return;
         for (const l of [st.mine, st.last]) l?.members.forEach((m) => m.team && setClubName(playerClubId(m.address), m.team));
-        setInfo({ mine: locked && st.mine?.id === v?.leagueId ? st.mine : null, last: st.last, usd: locked && v ? v.usd : null });
+        setInfo({ mine: locked && st.mine?.id === v?.leagueId ? st.mine : null, last: st.last, usd: locked && v ? v.usd : null, loaded: true });
       })
-      .catch(() => {});
+      .catch(() => alive && setInfo((i) => ({ ...i, loaded: true })));
     return () => {
       alive = false;
     };
@@ -64,7 +64,7 @@ function useWalletPayer(): Payer | null {
 }
 
 export default function Demo() {
-  const { assets, lineup, loading, setLastSeason } = useGame();
+  const { assets, lineup, loading, setLastSeason, go } = useGame();
   const { t } = useI18n();
   const [phase, setPhase] = useState<Phase>('intro');
   const [progress, setProgress] = useState<[number, number]>([0, 0]);
@@ -83,7 +83,8 @@ export default function Demo() {
   useEffect(() => () => void (timer.current && clearInterval(timer.current)), []);
 
   const start = async (off = offset) => {
-    if (!lineup || !assets.length) return;
+    // Só joga quem depositou: a Demo é o que fecha a liga e libera o depósito.
+    if (!lineup || !assets.length || info.usd == null) return;
     setErr(null);
     setPhase('loading');
     setProgress([0, 0]);
@@ -190,9 +191,18 @@ export default function Demo() {
             </div>
             <LeagueStatus mine={info.mine} last={info.last} me={publicKey?.toBase58() ?? null} />
             {err && <div className="card" style={{ borderColor: 'var(--red)' }}>⚠️ {err}</div>}
-            <button className="btn primary block" onClick={() => start()} disabled={!!info.mine && info.mine.status === 'closing' && info.mine.closer?.address !== publicKey?.toBase58()}>
-              {info.mine ? t.demo.kickoffShared(info.mine.members.length) : t.demo.kickoff}
-            </button>
+            {info.loaded && info.usd == null ? (
+              <div className="card">
+                <p className="small muted" style={{ margin: '0 0 12px' }}>{t.demo.needDeposit}</p>
+                <button className="btn primary block" onClick={() => go('home')}>
+                  {t.demo.goDeposit}
+                </button>
+              </div>
+            ) : (
+              <button className="btn primary block" onClick={() => start()} disabled={!info.loaded || (!!info.mine && info.mine.status === 'closing' && info.mine.closer?.address !== publicKey?.toBase58())}>
+                {info.mine ? t.demo.kickoffShared(info.mine.members.length) : t.demo.kickoff}
+              </button>
+            )}
           </motion.div>
         )}
 
@@ -246,7 +256,9 @@ export default function Demo() {
                   onClick={() => {
                     const o = (offset + 7) % 45;
                     setOffset(o);
-                    void start(o);
+                    // O depósito já foi liberado: volta à abertura, que pede um novo depósito.
+                    info.refresh();
+                    setPhase('intro');
                   }}
                 >
                   {t.demo.again((offset + 7) % 45)}

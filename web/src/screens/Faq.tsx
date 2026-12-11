@@ -65,6 +65,13 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
         ],
       },
       {
+        q: 'Isto é aposta?',
+        a: [
+          'Não. Ninguém perde o que depositou, não há banca e não há odds: o jogo divide só o rendimento do dinheiro de todos. Também não prometemos retorno: numa temporada, o rendimento de cada um é pequeno (veja "Quanto isso rende").',
+          'O ganho de verdade está em outro lugar: aprender a montar e defender uma carteira com dados reais, disputar prêmios pagos por patrocinadores e ser descoberto por investidores como um bom analista.',
+        ],
+      },
+      {
         q: 'Posso perder meu dinheiro?',
         a: [
           'O jogo nunca usa o seu principal: o contrato só divide o rendimento, e todos, inclusive o último colocado, sacam 100% do que depositaram.',
@@ -122,6 +129,7 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
           'Real: os dados de mercado da CoinGecko, o motor de partidas, o login com carteira, o depósito (transação assinada por você no devnet) e a liquidação on-chain do Modo Demo (depósitos, divisão do rendimento e saque de 100%).',
           'Simulado: o credor (uma financeira on-chain no lugar de um protocolo real) e a escala do devnet (US$ 1 = 0,001 SOL). O programa já paga o prêmio patrocinado 70/20/10 on-chain (settle_sponsored, testado no devnet), mas as ligas patrocinadas e a Liga Relâmpago do app ainda mostram o prêmio sem liquidá-lo.',
           `O Modo Demo joga uma temporada no formato oficial (${SEASON.clubs} times, ${SEASON.rounds} rodadas e o mata-mata do G-4) com 58 dias reais da CoinGecko, em 15 segundos. Depois, os 28 clubes depositam na Solana, a liga empresta à financeira simulada e a plataforma paga todos: você só assina o seu depósito.`,
+          'Limites do MVP: escalações e contratos de patrocínio ficam no seu navegador (sem banco de dados). Os 27 adversários da Demo são robôs com chaves no servidor, e um patrocinador da demo paga as taxas deles e os saques. No uso real, cada jogador assina o próprio depósito, e o saque vai sempre para o dono registrado no contrato.',
         ],
       },
     ],
@@ -162,6 +170,13 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
           `Divisions are savings tiers: Serie D from US$${DIVISIONS.D.minLockedUsd}, C from US$${DIVISIONS.C.minLockedUsd}, B from US$${DIVISIONS.B.minLockedUsd} and A from US$${DIVISIONS.A.minLockedUsd}.`,
           `Promotion and relegation follow the league table: the top ${SEASON.promoted} go up (if they hold the next tier’s balance) and the bottom ${SEASON.relegated} go down. Moving up a league means saving more: that is the habit we want to build.`,
           'After settlement you withdraw 100% of your principal or roll it into the next season.',
+        ],
+      },
+      {
+        q: 'Is this a bet?',
+        a: [
+          'No. Nobody loses their deposit, there is no house and no odds: the game only splits the yield on everyone’s money. We also promise no return: over one season each player’s yield is small (see "How much does it actually earn?").',
+          'The real gain is elsewhere: learning to build and defend a portfolio with real data, competing for prizes paid by sponsors, and being discovered by investors as a good analyst.',
         ],
       },
       {
@@ -222,6 +237,7 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
           'Real: CoinGecko market data, the match engine, wallet sign-in, the deposit (a transaction you sign on devnet) and the Demo’s on-chain settlement (deposits, yield split and 100% withdrawal).',
           'Simulated: the lender (an on-chain reserve standing in for a real protocol) and the devnet scale (US$1 = 0.001 SOL). The program already pays the 70/20/10 sponsored prize on-chain (settle_sponsored, tested on devnet), but the app’s sponsored leagues and Flash League still show the prize without settling it.',
           `Demo Mode plays a season in the official format (${SEASON.clubs} clubs, ${SEASON.rounds} rounds and the top-4 knockout) on 58 real CoinGecko days, in 15 seconds. Then all 28 clubs deposit on Solana, the league lends to the simulated lending reserve and the platform pays everyone: you only sign your deposit.`,
+          'MVP limits: line-ups and sponsorship contracts live in your browser (no database). The Demo’s 27 opponents are bots whose keys live on the server, and a demo sponsor pays their fees and the payouts. In real use every player signs their own deposit, and the payout always goes to the owner recorded in the contract.',
         ],
       },
     ],

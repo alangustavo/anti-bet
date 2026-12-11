@@ -33,27 +33,28 @@ Football bettors spend hours studying odds, form and line-ups. For a few, that s
 
 The sponsorship side grows into a **marketplace of leagues funded by investors**. A sponsor creates a league, picks its coins, sets how long it runs (a week, a month, a full season) and invites the coaches, choosing from invitations and applications. Leagues can be **general** or follow a **narrative**: tokenized stocks (RWA), AI, DePIN, memecoins. The format is a **return ranking**, not matches: each coach builds a portfolio from the league's coins and the highest cumulative return wins (tiebreak: smallest drawdown), which is exactly what an investor wants to know. A **Flash League** runs from 00:00 to 06:00 UTC in six one-hour rounds. The sponsor's prize is split **70% to the podium (top 3 or 4), 20% to the platform and 10% to the World Cup vault**. For example, a *Tokenized Stocks League* for one month with a **US$ 1,000 prize**. Anyone with savings in the Anti-Bet vault can apply, and their principal stays protected. Sponsors get what they pay for: a live view of who reads their sector best. The app already lets you **simulate both sides**: a player's deposit (what it unlocks) and an investor creating a league, with live CoinGecko data for the chosen coins and real last-season numbers for the applicants.
 
+**What this is, honestly:** a hackathon MVP on **Solana devnet**. The principal is devnet SOL (mainnet would be USDC), the lender is a **simulated lending reserve** on-chain, and line-ups live in the browser. It is **not a bet**: nobody loses their deposit, there is no house and no odds, and we promise no return. Over one season the yield per player is small (about US$0.40 on US$50); the real prizes are the sponsored ones, paid by investors, and being discovered as a good analyst. See [Status](#status-and-roadmap) for the full list of what is real and what is simulated.
+
 ## Try it in 2 minutes (judges)
 
-1. Open https://antibet.jornadio.com and tap **Demo**. You can switch to **EN** at the top.
-2. Tap **Kick-off**. The app pulls 90 days of real daily candles from CoinGecko for about 45 assets. It then plays a full season in the official format, **28 clubs, 54 home-and-away rounds and the top-4 final knockout** (58 real days), in about 15 seconds.
-3. At the end, tap **Run on Solana**. Three real devnet transactions run, each linked to Solana Explorer:
-   - create a league vault and **every club deposits** (all 28 clubs, 27 of them bots whose keys live on the server);
+You need a **devnet wallet** (Phantom, Solflare or Backpack, set to devnet; the Mobile Wallet Adapter on Android) with a little free SOL from https://faucet.solana.com (0.05 SOL is plenty). Until you sign in, only **Home** and **How it works** are open.
+
+1. Open https://antibet.jornadio.com (switch to **EN** at the top). On **Home**, **connect** and **sign in**: a free message signature (Sign-In With Solana style), no transaction. Choose **Player**.
+2. Tap **Demo**. If you have no deposit yet, the deposit card opens right there: pick the **US$10** tier (0.01 devnet SOL at the demo scale of US$1 = 0.001 SOL) and sign. **That is the only transaction you sign.**
+3. Tap **Kick-off**. The app pulls 90 days of real daily candles from CoinGecko for about 50 assets (crypto, tokenized gold and 5 tokenized stocks). It then plays a full season in the official format, **28 clubs, 54 home-and-away rounds and the top-4 final knockout** (58 real days), in about 15 seconds. Your deposit is one of the 28 clubs.
+4. At the end, tap **Run on Solana**. Three real devnet transactions run, each linked to Solana Explorer:
+   - the other **27 clubs deposit** into your league's vault (bots whose keys live on the server);
    - the league **lends the whole principal to an on-chain lending reserve** (a simulated lending protocol) and gets it back **with interest computed by the program: 7% APY × 2/12 of a year**; then `settle` splits only that interest 40/22/13 to the real top 3, 20% to the World Cup vault and 5% to the protocol;
    - `payout`: **the platform pays everyone**, 100% of the principal + any prize, straight to each owner, with no signature from the player (bots return everything to the demo sponsor).
-   With your own wallet you sign **only your deposit**; the demo sponsor pays for the vault, the bots and the payouts, so your wallet just receives (**+ prize − one fee**).
-4. Then try the other screens:
-   - **Squad**: build a 1-3-3-4 line-up, go long or short on each asset, pick a captain.
+   The demo sponsor pays for the bots and the payouts, so your wallet just receives: **principal + prize − one network fee**. The screen shows your live on-chain balance.
+5. Then try the other screens:
+   - **Squad**: build a 1-3-3-4 line-up, go long or short on each asset, pick a captain. Tokenized stocks and gold carry an **RWA** tag.
    - **Friendly**: a 15-minute live match driven by real-time prices, or a 2-minute replay of the real market.
    - **Sponsors**: investors sponsor good coaches to see their private data and run a one-day knockout cup.
-   - **Flash League** (on Home): today's sponsored 00:00–06:00 UTC league, six one-hour rounds ranked by portfolio return on real CoinGecko prices (5-minute `market_chart` series read at each hour close), with the 70/20/10 prize. Save your 4-coin portfolio: saved after the 00:00 UTC lock, it plays tomorrow's league and shows today as an off-table preview.
-   - **How it works** (the **?** button, or `/#faq`): the 2027 calendar, the round rules, the World Cup criteria and where the yield comes from.
-5. Optional, with a devnet wallet (Phantom, Solflare, Backpack; Mobile Wallet Adapter on Android):
-   - on **Home**, connect and **sign in**: a free message signature (Sign-In With Solana style, verified with ed25519), no transaction;
-   - choose **Player** or **Investor** (investors land on Sponsors);
-   - make your **first deposit** for real: a devnet transaction you sign into one of the 2027 Season 1 Serie D entry vaults (US$10 / 50 / 200 / 1,000 tiers at a demo scale of US$1 = 0.001 devnet SOL; free SOL at https://faucet.solana.com).
+   - **Flash League** (on Home): today's sponsored 00:00–06:00 UTC league, six one-hour rounds ranked by portfolio return on real CoinGecko prices (5-minute `market_chart` series read at each hour close), with the 70/20/10 prize (simulated on that screen, see Status). Save your 4-coin portfolio: saved after the 00:00 UTC lock, it plays tomorrow's league and shows today as an off-table preview.
+   - **How it works** (the **?** button, or `/#faq`): the 2027 calendar, the round rules, the World Cup criteria, where the yield comes from and what is real or simulated.
 
-No wallet is needed for the demo: a server-side demo sponsor pays the devnet fees. You can also connect a devnet wallet and sign yourself.
+If a Demo ever stops halfway, a **Recover** card on Home finds any vault where your deposit is still locked and returns it in one signature.
 
 ## How it plays
 
@@ -124,10 +125,11 @@ Solana holds the money and enforces the zero-loss promise. The Anchor program `a
 In the app:
 - **Wallets:** the Solana Wallet Adapter (Wallet Standard) lets players sign with their own devnet wallet.
 - **Sign-in:** wallet sign-in with a free signed message (Sign-In With Solana style), verified client-side with ed25519; the user then picks a Player or Investor role.
-- **Payments:** the first deposit is a real `deposit` transaction the user signs into a Season 1 entry vault; the app reads the vault's seats and the user's `Player` PDA back from the chain.
+- **Payments:** the deposit is a real `deposit` transaction the user signs into a Season 1 entry vault; the app reads the vault's seats and the user's `Player` PDA back from the chain.
 - **Mobile:** works with the Mobile Wallet Adapter on Android (transactions are sent as versioned transactions, pre-signed by any extra signers).
 - **Live data:** the Home screen reads the `WorldCupVault` balance live from the chain.
-- **Demo signer:** without a wallet, a server-side demo sponsor ([`proxy/demo.php`](proxy/demo.php)) signs instead. It signs only transactions that match a closed allow-list (this program's instructions with amount caps, plus bot→sponsor refunds), and it is rate-limited per IP. The key never reaches the browser.
+- **Demo signer:** a server-side demo sponsor ([`proxy/demo.php`](proxy/demo.php)) exists only to fill the Demo's league with 27 bots and pay their fees and payouts. It signs only transactions that match a closed allow-list (this program's instructions with amount caps, plus bot→sponsor refunds), and it is rate-limited per IP. The key never reaches the browser.
+- **Who can do what (trust model):** the player signs their own deposit, and `payout`/`withdraw` always pay the owner recorded in the `Player` account, so neither the sponsor nor the platform can redirect a principal. What the league authority does decide is the podium it passes to `settle`; in this MVP the score is computed by the open-source engine in the browser. On mainnet the result would be committed on-chain (line-up commits plus a verifiable score) so the authority cannot pick the winners.
 
 ## Architecture
 
@@ -144,7 +146,7 @@ Browser (React PWA)                      Hostinger (PHP)                      Ex
      Solana devnet: antibet_vault program
 ```
 
-- **No backend database.** All game logic runs client-side in [`engine/`](engine/), a dependency-free TypeScript package with tests. Line-ups and sponsorship contracts live in `localStorage`.
+- **No backend database.** All game logic runs client-side in [`engine/`](engine/), a dependency-free TypeScript package with tests. Line-ups and sponsorship contracts live in `localStorage`. This is an MVP limitation: clearing the browser clears them (the money is on-chain and is not affected).
 - **Secrets never reach the browser.** The CoinGecko key and the demo sponsor key live in a config file outside the web root.
 
 ## Setup

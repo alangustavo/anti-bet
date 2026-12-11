@@ -1,3 +1,4 @@
+import { clubNameOverride } from './squad';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import type { FriendlyEvent, LineupError, Position, RiskProfile, ScoutTip, VolumeLiquidityLevel } from '@engine';
 
@@ -203,6 +204,15 @@ const pt = {
     stepWithdraw: 'A plataforma paga todos: 100% do principal + prêmio (você só recebe)',
     run: '⛓️ Executar na Solana',
     running: 'Assinando na Solana…',
+    leagueMine: (id: string, n: number) => `Sua liga #${id} · ${n} jogador${n === 1 ? '' : 'es'} real${n === 1 ? '' : 'is'} + bots até 28`,
+    leagueHint: 'Quem rodar a Demo primeiro fecha a temporada para todos: simula com a escalação de cada um, liquida na Solana e a plataforma paga todos.',
+    leagueBusy: (team: string) => `A liga está sendo fechada agora por ${team}. Volte em instantes para ver o resultado.`,
+    leagueClosed: 'Esta liga já foi fechada. Veja o resultado abaixo.',
+    leagueLast: (team: string) => `Última liga · fechada por ${team}`,
+    leagueYou: (pos: number, pts: number) => `Você: ${pos}º lugar, ${pts} pts`,
+    leaguePrize: (sol: string) => `prêmio ◎ ${sol}`,
+    leaguePrincipal: '100% do principal devolvido',
+    kickoffShared: (n: number) => `⚽ Fechar a liga (${n} jogador${n === 1 ? '' : 'es'} + bots)`,
     signYours: '✍️ Cofre pronto: assine seu depósito',
     retry: 'Tentar de novo',
     principalBack: 'Principal devolvido',
@@ -275,6 +285,16 @@ const pt = {
     investor: 'Investidor',
     investorText: 'Patrocine ligas, acompanhe os analistas e contrate os consistentes.',
     signedIn: 'Conectado',
+    teamEyebrow: 'Seu clube',
+    teamTitle: 'Dê um nome ao seu time',
+    teamText: 'É assim que os outros jogadores da liga vão ver você na tabela. Depois, monte sua escalação no Elenco.',
+    teamPlaceholder: 'Ex.: Satoshi Futebol Clube',
+    teamSave: '⚽ Salvar nome do time',
+    teamSaving: 'Salvando…',
+    teamCancel: 'Cancelar',
+    teamLength: 'O nome precisa ter de 2 a 28 caracteres.',
+    teamEdit: 'Nome',
+    lineup: 'Escalação',
     switchRole: 'Trocar papel',
     signOut: 'Sair',
   },
@@ -302,6 +322,8 @@ const pt = {
     realOpening: 'Abrindo o cofre on-chain…',
     realNoSponsor: 'A patrocinadora da demo está indisponível. Tente de novo em instantes.',
     realGoDemo: '⚡ Rodar a Demo para liberar',
+    realNeedTeam: 'Antes do depósito, dê um nome ao seu time no card Entrar.',
+    realLeague: (id: string, n: number, max: number) => `Liga #${id} · ${n}/${max} jogadores (o resto são bots)`,
     realSeats: (n: number, max: number) => `${n}/${max} vagas`,
     realBalance: (sol: string) => `Seu saldo: ${sol} SOL (devnet)`,
     realFaucet: 'Pegar SOL grátis de devnet ↗',
@@ -707,6 +729,15 @@ const en: Dict = {
     stepWithdraw: 'The platform pays everyone: 100% principal + prize (you just receive)',
     run: '⛓️ Run on Solana',
     running: 'Signing on Solana…',
+    leagueMine: (id: string, n: number) => `Your league #${id} · ${n} real player${n === 1 ? '' : 's'} + bots up to 28`,
+    leagueHint: 'Whoever runs the Demo first closes the season for everyone: simulates with each lineup, settles on Solana and the platform pays everyone.',
+    leagueBusy: (team: string) => `${team} is closing the league right now. Come back in a moment to see the result.`,
+    leagueClosed: 'This league is already closed. See the result below.',
+    leagueLast: (team: string) => `Last league · closed by ${team}`,
+    leagueYou: (pos: number, pts: number) => `You: ${pos}th place, ${pts} pts`,
+    leaguePrize: (sol: string) => `prize ◎ ${sol}`,
+    leaguePrincipal: '100% of principal returned',
+    kickoffShared: (n: number) => `⚽ Close the league (${n} player${n === 1 ? '' : 's'} + bots)`,
     signYours: '✍️ Vault ready: sign your deposit',
     retry: 'Try again',
     principalBack: 'Principal returned',
@@ -779,6 +810,16 @@ const en: Dict = {
     investor: 'Investor',
     investorText: 'Sponsor leagues, follow the analysts and hire the consistent ones.',
     signedIn: 'Signed in',
+    teamEyebrow: 'Your club',
+    teamTitle: 'Name your team',
+    teamText: 'This is how the other players in the league will see you on the table. Then build your lineup in Squad.',
+    teamPlaceholder: 'E.g. Satoshi Football Club',
+    teamSave: '⚽ Save team name',
+    teamSaving: 'Saving…',
+    teamCancel: 'Cancel',
+    teamLength: 'The name needs 2 to 28 characters.',
+    teamEdit: 'Name',
+    lineup: 'Lineup',
     switchRole: 'Switch role',
     signOut: 'Sign out',
   },
@@ -806,6 +847,8 @@ const en: Dict = {
     realOpening: 'Opening the on-chain vault…',
     realNoSponsor: 'The demo sponsor is unavailable. Try again in a moment.',
     realGoDemo: '⚡ Run the Demo to release it',
+    realNeedTeam: 'Before depositing, name your team in the Sign in card.',
+    realLeague: (id: string, n: number, max: number) => `League #${id} · ${n}/${max} players (bots fill the rest)`,
     realSeats: (n: number, max: number) => `${n}/${max} seats`,
     realBalance: (sol: string) => `Your balance: ${sol} SOL (devnet)`,
     realFaucet: 'Get free devnet SOL ↗',
@@ -1039,7 +1082,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = l === 'pt' ? 'pt-BR' : 'en';
   }, []);
   const t = DICTS[lang];
-  const club = useCallback((id: string) => t.clubs[id] ?? id, [t]);
+  const club = useCallback((id: string) => clubNameOverride(id) ?? t.clubs[id] ?? id, [t]);
   return <Ctx.Provider value={{ lang, t, setLang, club }}>{children}</Ctx.Provider>;
 }
 

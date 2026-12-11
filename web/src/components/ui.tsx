@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform, animate } from 'motion/react';
 import { useEffect, useId, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { CLUB_COLORS } from '../lib/squad';
+import { clubColor } from '../lib/squad';
 import { useI18n } from '../lib/i18n';
 
 /** Número que "rola" até o valor novo. */
@@ -104,7 +104,7 @@ export function Crest({ club, size = 46 }: { club: string; size?: number }) {
     .slice(0, 2)
     .map((w) => w[0])
     .join('');
-  const c = CLUB_COLORS[club] ?? 'var(--lime)';
+  const c = clubColor(club) ?? 'var(--lime)';
   return (
     <div
       className="crest"

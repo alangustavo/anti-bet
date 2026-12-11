@@ -1,20 +1,55 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
-import type { Transaction, Keypair } from '@solana/web3.js';
+import { PublicKey, type Transaction, type Keypair } from '@solana/web3.js';
 import { DIVISIONS, zoneOf, type SeasonRound } from '@engine';
 import { useGame } from '../lib/store';
 import { buildSeason, NotEnoughDays, type SeasonData } from '../lib/season';
-import { CLUB_COLORS, CLUB_IDS, fmtPct, USER_CLUB } from '../lib/squad';
+import { addressOfClub, claimLeague, closeLeague, leagueState, playerClubId, releaseLeague, type LeagueResult, type SharedLeague } from '../lib/league';
+import { useProfile } from '../lib/profile';
+import { clubColor, CLUB_IDS, fmtPct, setClubName, USER_CLUB } from '../lib/squad';
 import { useI18n } from '../lib/i18n';
 import { MWA_NAME } from '../lib/mwa';
-import { demoVaultLocked, explorer, loadDemoVault, runSeasonSettlement, saveDemoVault, sendViaWallet, sol, sponsorPayer, usdLamports, type Payer, type SettlementResult, type SettlementStep } from '../lib/solana';
+import { demoVaultLocked, divisionPda, explorer, loadDemoVault, playerPda, runSeasonSettlement, saveDemoVault, sendViaWallet, sol, sponsorPayer, usdLamports, type Payer, type SettlementResult, type SettlementStep } from '../lib/solana';
 import { CgCredit, CountUp, Scoreboard } from '../components/ui';
 import { championship, crowd, goalBurst, haptic, ping, whistle } from '../lib/fx';
 
 type Phase = 'intro' | 'loading' | 'playing' | 'final';
 
 const SEASON_MS = 15_000;
+
+/** Liga compartilhada que esta Demo está fechando: cofre, outros jogadores reais (com depósito on-chain). */
+interface SharedRun {
+  league: SharedLeague;
+  leagueId: bigint;
+  principal: bigint;
+  members: PublicKey[];
+}
+
+/** Situação da liga do jogador antes de começar: aberta, sendo fechada por outro, ou já fechada. */
+function useLeagueInfo() {
+  const { connection } = useConnection();
+  const { publicKey } = useWallet();
+  const profile = useProfile();
+  const [info, setInfo] = useState<{ mine: SharedLeague | null; last: SharedLeague | null; usd: number | null }>({ mine: null, last: null, usd: null });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!publicKey || !profile.signedIn) return setInfo({ mine: null, last: null, usd: null });
+    let alive = true;
+    const v = loadDemoVault(publicKey);
+    Promise.all([leagueState(publicKey.toBase58()), v ? demoVaultLocked(connection, publicKey, v) : Promise.resolve(false)])
+      .then(([st, locked]) => {
+        if (!alive) return;
+        for (const l of [st.mine, st.last]) l?.members.forEach((m) => m.team && setClubName(playerClubId(m.address), m.team));
+        setInfo({ mine: locked && st.mine?.id === v?.leagueId ? st.mine : null, last: st.last, usd: locked && v ? v.usd : null });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [publicKey, profile.signedIn, connection, tick]);
+  return { ...info, refresh: () => setTick((x) => x + 1) };
+}
 
 function useWalletPayer(): Payer | null {
   const { publicKey, sendTransaction, wallet } = useWallet();
@@ -39,6 +74,11 @@ export default function Demo() {
   const [err, setErr] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const timer = useRef<number | null>(null);
+  const { connection } = useConnection();
+  const { publicKey } = useWallet();
+  const profile = useProfile();
+  const info = useLeagueInfo();
+  const [shared, setShared] = useState<SharedRun | null>(null);
 
   useEffect(() => () => void (timer.current && clearInterval(timer.current)), []);
 
@@ -47,8 +87,29 @@ export default function Demo() {
     setErr(null);
     setPhase('loading');
     setProgress([0, 0]);
+    let claimed: SharedLeague | null = null;
     try {
-      const s = await buildSeason(assets, lineup, off, (d, n) => setProgress([d, n]));
+      // Liga compartilhada: quem roda a Demo primeiro trava e fecha a liga para todos.
+      let members: { id: string; lineup: SeasonData['lineups'][string] | null }[] = [];
+      let run: SharedRun | null = null;
+      if (info.mine && info.usd && profile.auth && publicKey) {
+        const r = await claimLeague(profile.auth, info.mine.id);
+        if (!r.ok) {
+          info.refresh();
+          throw new Error(r.league.status === 'closed' ? t.demo.leagueClosed : t.demo.leagueBusy(r.league.closer?.team ?? '—'));
+        }
+        claimed = r.league;
+        const division = divisionPda(BigInt(r.league.id));
+        const others = r.league.members.filter((m) => m.address !== publicKey.toBase58());
+        // Só entra quem tem o depósito on-chain neste cofre.
+        const accs = await connection.getMultipleAccountsInfo(others.map((m) => playerPda(division, new PublicKey(m.address))), 'confirmed');
+        const live = others.filter((_, i) => !!accs[i]);
+        live.forEach((m) => setClubName(playerClubId(m.address), m.team ?? `${m.address.slice(0, 4)}…`));
+        members = live.map((m) => ({ id: playerClubId(m.address), lineup: m.lineup ?? null }));
+        run = { league: r.league, leagueId: BigInt(r.league.id), principal: BigInt(usdLamports(info.usd)), members: live.map((m) => new PublicKey(m.address)) };
+      }
+      setShared(run);
+      const s = await buildSeason(assets, lineup, off, (d, n) => setProgress([d, n]), members);
       setSeason(s);
       setLastSeason(s);
       setRound(0);
@@ -69,6 +130,7 @@ export default function Demo() {
         }
       }, SEASON_MS / s.rounds.length);
     } catch (e) {
+      if (claimed && profile.auth) await releaseLeague(profile.auth, claimed.id).catch(() => {});
       setErr(e instanceof NotEnoughDays ? t.demo.notEnoughDays(e.have, e.need) : e instanceof Error ? e.message : String(e));
       setPhase('intro');
     }
@@ -126,8 +188,11 @@ export default function Demo() {
                 <li>{t.demo.step3}</li>
               </ol>
             </div>
+            <LeagueStatus mine={info.mine} last={info.last} me={publicKey?.toBase58() ?? null} />
             {err && <div className="card" style={{ borderColor: 'var(--red)' }}>⚠️ {err}</div>}
-            <button className="btn primary block" onClick={() => start()}>{t.demo.kickoff}</button>
+            <button className="btn primary block" onClick={() => start()} disabled={!!info.mine && info.mine.status === 'closing' && info.mine.closer?.address !== publicKey?.toBase58()}>
+              {info.mine ? t.demo.kickoffShared(info.mine.members.length) : t.demo.kickoff}
+            </button>
           </motion.div>
         )}
 
@@ -171,7 +236,7 @@ export default function Demo() {
                 }
               />
             )}
-            {phase === 'final' && <FinalReveal season={season} />}
+            {phase === 'final' && <FinalReveal season={season} shared={shared} onClosed={info.refresh} />}
             <LeagueTable rows={current?.table ?? season.rounds[0]!.table} />
             {current && phase === 'playing' && <RoundResults round={current} />}
             {phase === 'final' && (
@@ -241,7 +306,7 @@ function LeagueTable({ rows }: { rows: SeasonRound['table'] }) {
             >
               <span className="pos">{i + 1}</span>
               <span className="club">
-                <i style={{ background: CLUB_COLORS[r.clubId] }} />
+                <i style={{ background: clubColor(r.clubId) }} />
                 {club(r.clubId)}
               </span>
               <span className="n">{r.wins}</span>
@@ -281,7 +346,7 @@ function RoundResults({ round }: { round: SeasonRound }) {
   );
 }
 
-function FinalReveal({ season }: { season: SeasonData }) {
+function FinalReveal({ season, shared, onClosed }: { season: SeasonData; shared: SharedRun | null; onClosed: () => void }) {
   const { t } = useI18n();
   const table = season.rounds.at(-1)!.table;
   const rank = table.findIndex((r) => r.clubId === USER_CLUB) + 1;
@@ -326,7 +391,7 @@ function FinalReveal({ season }: { season: SeasonData }) {
         </p>
       </motion.div>
       <PlayoffCard season={season} />
-      <Settlement rank={podium || 99} />
+      <Settlement rank={podium || 99} season={season} shared={shared} onClosed={onClosed} />
     </>
   );
 }
@@ -352,11 +417,13 @@ function PlayoffCard({ season }: { season: SeasonData }) {
   );
 }
 
-function Settlement({ rank }: { rank: number }) {
+function Settlement({ rank, season, shared, onClosed }: { rank: number; season: SeasonData; shared: SharedRun | null; onClosed: () => void }) {
   const { connection } = useConnection();
   const { t } = useI18n();
   const walletPayer = useWalletPayer();
   const { publicKey } = useWallet();
+  const profile = useProfile();
+  const { club } = useI18n();
   const [sponsor, setSponsor] = useState<Payer | null>(null);
   useEffect(() => {
     let alive = true;
@@ -389,8 +456,12 @@ function Settlement({ rank }: { rank: number }) {
     haptic.tap();
     try {
       // Depósito feito no card da Home: a Demo usa esse cofre (já com o depósito dentro) e, ao fechar, libera o capital.
-      const pending = walletPayer && publicKey ? loadDemoVault(publicKey) : null;
+      const pending = !shared && walletPayer && publicKey ? loadDemoVault(publicKey) : null;
       const live = pending && publicKey && (await demoVaultLocked(connection, publicKey, pending)) ? pending : null;
+      const existing = shared ? { leagueId: shared.leagueId, principal: shared.principal } : live ? { leagueId: BigInt(live.leagueId), principal: BigInt(usdLamports(live.usd)) } : undefined;
+      // Pódio on-chain = pódio do mata-mata, seja de jogador real ou de bot.
+      const owner = (clubId: string, bots: PublicKey[]) =>
+        clubId === USER_CLUB ? payer.publicKey : addressOfClub(clubId) ? new PublicKey(addressOfClub(clubId)!) : bots[Number(clubId.slice(1)) - 1]!;
       const r = await runSeasonSettlement(connection, payer, rank > 3 ? 0 : rank, (k, sig) => {
         setSigs((s) => ({ ...s, [k]: sig }));
         haptic.chain();
@@ -399,9 +470,30 @@ function Settlement({ rank }: { rank: number }) {
         sponsor,
         clubs: CLUB_IDS.length,
         userTurn: walletPayer ? () => new Promise<void>((resolve) => setUserTurn(() => resolve)) : undefined,
-        existing: live ? { leagueId: BigInt(live.leagueId), principal: BigInt(usdLamports(live.usd)) } : undefined,
+        existing,
+        members: shared?.members,
+        winners: shared ? (bots) => season.playoff.podium.slice(0, 3).map((c) => owner(c, bots)) : undefined,
       });
       if (publicKey) saveDemoVault(publicKey, null);
+      if (shared && profile.auth && publicKey) {
+        const table = season.rounds.at(-1)!.table;
+        const result: LeagueResult = {
+          table: table.map((row) => ({
+            team: club(row.clubId),
+            address: row.clubId === USER_CLUB ? publicKey.toBase58() : (addressOfClub(row.clubId) ?? undefined),
+            pts: row.points,
+          })),
+          podium: season.playoff.podium.slice(0, 3).map((c) => club(c)),
+          prizes: r.prizes,
+          principal: r.principalPerPlayer,
+          yieldLamports: r.yieldLamports,
+          sigs: r.sigs,
+          from: season.from.toISOString(),
+          to: season.to.toISOString(),
+        };
+        await closeLeague(profile.auth, shared.league.id, result).catch(() => {});
+        onClosed();
+      }
       setResult(r);
       setState('done');
       championship();
@@ -516,5 +608,41 @@ function SettlementSummary({ r, rank }: { r: SettlementResult; rank: number }) {
         {t.demo.vaultLink}
       </a>
     </motion.div>
+  );
+}
+
+/** Liga compartilhada no início da Demo: quem está nela, quem está fechando e o último resultado. */
+function LeagueStatus({ mine, last, me }: { mine: SharedLeague | null; last: SharedLeague | null; me: string | null }) {
+  const { t } = useI18n();
+  const mineRow = last?.result?.table.findIndex((r) => r.address === me) ?? -1;
+  return (
+    <>
+      {mine && (
+        <div className="card">
+          <div className="eyebrow lime">{t.demo.leagueMine(mine.id.slice(-5), mine.members.length)}</div>
+          <div className="row mt8" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {mine.members.map((m) => (
+              <span key={m.address} className={`chip ${m.address === me ? 'lime' : ''}`}>⚽ {m.team ?? `${m.address.slice(0, 4)}…`}</span>
+            ))}
+          </div>
+          {mine.status === 'closing' && mine.closer?.address !== me && <p className="small mt8">⏳ {t.demo.leagueBusy(mine.closer?.team ?? '—')}</p>}
+          {mine.status === 'open' && <p className="muted small mt8" style={{ margin: '8px 0 0' }}>{t.demo.leagueHint}</p>}
+        </div>
+      )}
+      {!mine && last?.result && (
+        <div className="card gold-glow">
+          <div className="eyebrow gold">{t.demo.leagueLast(last.closer?.team ?? '—')}</div>
+          <p className="small mt8" style={{ margin: '8px 0 0' }}>🏆 {last.result.podium.join(' · ')}</p>
+          {mineRow >= 0 && (
+            <p className="small" style={{ margin: '6px 0 0' }}>
+              {t.demo.leagueYou(mineRow + 1, last.result.table[mineRow]!.pts)} · {t.demo.leaguePrize(sol(last.result.prizes[me!] ?? 0).toFixed(6))} · {t.demo.leaguePrincipal}
+            </p>
+          )}
+          {last.result.sigs.withdraw && (
+            <a className="small" href={explorer('tx', last.result.sigs.withdraw)} target="_blank" rel="noreferrer">tx ↗</a>
+          )}
+        </div>
+      )}
+    </>
   );
 }

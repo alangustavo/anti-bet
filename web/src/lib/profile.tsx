@@ -18,6 +18,17 @@ interface Stored {
   signedAt: string;
   message: string;
   signature: string;
+  /** Bytes exatamente assinados (base64): o servidor da liga confere a assinatura sobre eles. */
+  signed?: string;
+  /** Nome do time escolhido pelo jogador. */
+  team?: string;
+}
+
+/** Login da carteira enviado ao servidor da liga (league.php confere a assinatura Ed25519). */
+export interface WalletAuth {
+  address: string;
+  signed: string;
+  signature: string;
 }
 
 interface Profile {
@@ -35,6 +46,11 @@ interface Profile {
   method: SignMethod | null;
   signIn: () => Promise<void>;
   setRole: (r: Role | null) => void;
+  /** Nome do time (null até o jogador escolher). */
+  team: string | null;
+  setTeam: (team: string) => void;
+  /** Prova de login para o servidor da liga; null sem login. */
+  auth: WalletAuth | null;
   signOut: () => void;
 }
 
@@ -177,7 +193,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       // Confere a assinatura com a chave pública antes de aceitar o login.
       if (!ed25519.verify(sig, bytes, key)) throw new Error('invalid signature');
       note(`${method}: assinado`);
-      persist({ role: stored?.role ?? null, signedAt: issued, message: text, signature: b64(sig) });
+      persist({ role: stored?.role ?? null, team: stored?.team, signedAt: issued, message: text, signature: b64(sig), signed: b64(bytes) });
       setError(null);
     } catch (e) {
       const err = e as Error & { cause?: unknown };
@@ -193,14 +209,19 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, [publicKey, method, methods, signing, isMwa, walletSignIn, signMessage, signTransaction, persist, stored, note, wallet]);
 
   const setRole = useCallback((role: Role | null) => stored && persist({ ...stored, role }), [stored, persist]);
+  const setTeam = useCallback((team: string) => stored && persist({ ...stored, team }), [stored, persist]);
+  const auth = useMemo<WalletAuth | null>(
+    () => (address && stored ? { address, signature: stored.signature, signed: stored.signed ?? b64(new TextEncoder().encode(stored.message)) } : null),
+    [address, stored],
+  );
   const signOut = useCallback(() => {
     persist(null);
     void disconnect();
   }, [persist, disconnect]);
 
   const value = useMemo<Profile>(
-    () => ({ address, signedIn: !!address && !!stored, role: stored?.role ?? null, signing, error, canSign: !!method, method, log, signIn, setRole, signOut }),
-    [address, stored, signing, error, method, log, signIn, setRole, signOut],
+    () => ({ address, signedIn: !!address && !!stored, role: stored?.role ?? null, signing, error, canSign: !!method, method, log, signIn, setRole, signOut, team: stored?.team ?? null, setTeam, auth }),
+    [address, stored, signing, error, method, log, signIn, setRole, signOut, setTeam, auth],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

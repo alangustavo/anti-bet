@@ -14,7 +14,9 @@ import { CgCredit, Crest, Sheet, rise } from './ui';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { useProfile } from '../lib/profile';
 import { MWA_NAME } from '../lib/mwa';
-import { DEMO_TIERS, demoDepositTx, demoVaultLocked, explorer, loadDemoVault, openDemoVault, saveDemoVault, sendViaWallet, sol, sponsorPayer, usdLamports, type DemoVault } from '../lib/solana';
+import { joinLeague, leagueState, registerLeague, type SharedLeague } from '../lib/league';
+import type { WalletAuth } from '../lib/profile';
+import { DEMO_TIERS, divisionPda, demoDepositTx, demoVaultLocked, explorer, loadDemoVault, openDemoVault, saveDemoVault, sendViaWallet, sol, sponsorPayer, usdLamports, type DemoVault } from '../lib/solana';
 
 const usd = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 2 : 0 })}`;
 const load = <T,>(k: string, d: T): T => {
@@ -35,14 +37,17 @@ const APY = 0.07;
 
 /** Taxas + aluguel da conta Player (~0,0015 SOL) com folga. */
 const FEE_MARGIN = 3_000_000;
+/** Vagas da liga (o resto da tabela é completado com bots). */
+const MAX_SEATS = 28;
 const solStr = (lamports: number) => sol(lamports).toLocaleString('en-US', { maximumFractionDigits: 4 });
 
 /** Estado on-chain do jogador logado: saldo e o depósito que espera a Demo (cofre da demo). */
-function useDemoChain(enabled: boolean) {
+function useDemoChain(enabled: boolean, auth: WalletAuth | null) {
   const { connection } = useConnection();
   const { publicKey } = useWallet();
   const [balance, setBalance] = useState<number | null>(null);
   const [vault, setVault] = useState<DemoVault | null>(null);
+  const [league, setLeague] = useState<SharedLeague | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!enabled || !publicKey) {
@@ -59,13 +64,20 @@ function useDemoChain(enabled: boolean) {
         // A Demo já liquidou e devolveu: o capital está livre de novo.
         if (v && !locked) saveDemoVault(publicKey, null);
         setVault(v && locked ? v : null);
+        if (!v || !locked) return setLeague(null);
+        // Liga compartilhada do depósito; se o registro de membro falhou antes, refaz.
+        return leagueState(publicKey.toBase58()).then(async (st) => {
+          let l = st.mine?.id === v.leagueId ? st.mine : null;
+          if (!l && auth) l = (await joinLeague(auth, v.leagueId, '').catch(() => null))?.league ?? null;
+          if (alive) setLeague(l);
+        });
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [enabled, publicKey, connection, tick]);
-  return { balance, vault, refresh: () => setTick((x) => x + 1) };
+  }, [enabled, publicKey, connection, tick, auth]);
+  return { balance, vault, league, refresh: () => setTick((x) => x + 1) };
 }
 
 export function DepositCard() {
@@ -75,7 +87,7 @@ export function DepositCard() {
   const real = profile.signedIn;
   const { connection } = useConnection();
   const { publicKey, sendTransaction, wallet } = useWallet();
-  const chain = useDemoChain(real);
+  const chain = useDemoChain(real, profile.auth);
   // Cofre aberto pela patrocinadora, esperando a assinatura do usuário (segundo toque).
   const [ready, setReady] = useState<{ leagueId: bigint; usd: number } | null>(null);
   const [locked, setLocked] = useState<number | null>(() => load<number | null>(DEP_KEY, null));
@@ -108,22 +120,36 @@ export function DepositCard() {
   // direto no gesto, como a carteira mobile exige.
   const confirmReal = async () => {
     if (!publicKey || !tier) return;
+    if (!profile.auth || !profile.team) return setErr(t.sim.realNeedTeam);
+    const auth = profile.auth;
     setSending(true);
     setErr(null);
-    try {
-      if (!ready || ready.usd !== pick) {
-        const house = await sponsorPayer();
-        if (!house) throw new Error(t.sim.realNoSponsor);
-        setReady({ leagueId: await openDemoVault(connection, house, pick), usd: pick });
-        return;
-      }
-      const s = await sendViaWallet(connection, sendTransaction, publicKey, demoDepositTx(publicKey, ready.leagueId), [], wallet?.adapter.name === MWA_NAME);
-      saveDemoVault(publicKey, { leagueId: ready.leagueId.toString(), usd: ready.usd });
+    // Depósito na liga e registro como membro (o depósito on-chain vale mesmo se o registro falhar:
+    // o card refaz o registro depois).
+    const deposit = async (leagueId: bigint) => {
+      const s = await sendViaWallet(connection, sendTransaction, publicKey, demoDepositTx(publicKey, leagueId), [], wallet?.adapter.name === MWA_NAME);
+      saveDemoVault(publicKey, { leagueId: leagueId.toString(), usd: pick });
+      await joinLeague(auth, leagueId.toString(), s).catch(() => {});
       setReady(null);
       haptic.goal();
       setSig(s);
       notify(t.sim.realDone);
       chain.refresh();
+    };
+    try {
+      if (ready && ready.usd === pick) return await deposit(ready.leagueId);
+      // Liga aberta desta faixa com vaga: entra nela no mesmo toque (a carteira abre direto).
+      const open = (await leagueState(publicKey.toBase58())).open[String(pick)];
+      if (open && open.status === 'open' && open.members.length < MAX_SEATS) {
+        const info = await connection.getAccountInfo(divisionPda(BigInt(open.id)), 'confirmed');
+        if (info && info.data[58]! < MAX_SEATS) return await deposit(BigInt(open.id));
+      }
+      // Nenhuma: a patrocinadora abre o cofre e ele vira a liga aberta da faixa (2º toque assina).
+      const house = await sponsorPayer();
+      if (!house) throw new Error(t.sim.realNoSponsor);
+      const created = await openDemoVault(connection, house, pick);
+      const reg = await registerLeague(auth, pick, created);
+      setReady({ leagueId: BigInt(reg.leagueId), usd: pick });
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -187,6 +213,7 @@ export function DepositCard() {
             <p className="muted small" style={{ margin: '6px 0 0' }}>{t.sim.depYield(usd(seasonYield))}</p>
             {real ? (
               <div className="mt12" style={{ display: 'grid', gap: 4 }}>
+                {chain.league && <span className="small mono">{t.sim.realLeague(chain.league.id.slice(-5), chain.league.members.length, MAX_SEATS)}</span>}
                 {chain.balance !== null && <span className="small mono">{t.sim.realBalance(solStr(chain.balance))}</span>}
                 <span className="muted small">{t.sim.realUntil}</span>
               </div>

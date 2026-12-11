@@ -19,7 +19,7 @@ ssh "$HOST" "cd $BASE/public_html && find . -mindepth 1 -maxdepth 1 ! -name api 
 tar czf - -C web/dist . | ssh "$HOST" "tar xzf - -C $BASE/public_html"
 
 echo "==> Enviando proxy"
-tar czf - -C proxy cg.php demo.php ed25519.php | ssh "$HOST" "mkdir -p $BASE/public_html/api && tar xzf - -C $BASE/public_html/api"
+tar czf - -C proxy cg.php demo.php ed25519.php league.php | ssh "$HOST" "mkdir -p $BASE/public_html/api && tar xzf - -C $BASE/public_html/api"
 ssh "$HOST" "chmod 755 $BASE/public_html $BASE/public_html/api $BASE/public_html/assets && find $BASE/public_html -type f -exec chmod 644 {} +"
 
 echo "==> Verificando"

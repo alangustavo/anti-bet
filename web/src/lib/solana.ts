@@ -154,6 +154,8 @@ export interface SettlementResult {
   split: { first: number; second: number; third: number; worldCup: number; treasury: number };
   userPrize: number;
   userPrincipalBack: number;
+  /** Prêmio (lamports) de cada jogador real, por carteira. */
+  prizes: Record<string, number>;
   sigs: Record<SettlementStep['key'], string>;
 }
 
@@ -183,6 +185,10 @@ export async function runSeasonSettlement(
     userTurn?: () => Promise<void>;
     /** Cofre já aberto pelo card de depósito, com o depósito do usuário dentro: a Demo só completa a liga. */
     existing?: { leagueId: bigint; principal: bigint };
+    /** Outros jogadores reais já depositados no cofre existente (liga compartilhada). */
+    members?: PublicKey[];
+    /** Pódio on-chain a partir das chaves dos bots usados (liga compartilhada: o pódio pode ser de qualquer um). */
+    winners?: (bots: PublicKey[]) => PublicKey[];
   } = {},
 ): Promise<SettlementResult> {
   const house = !payer.bots && opts.sponsor?.bots ? opts.sponsor : payer;
@@ -195,11 +201,15 @@ export async function runSeasonSettlement(
   // Bots: com a patrocinadora, as chaves ficam no servidor (todos os clubes da liga depositam);
   // sem ela, 3 chaves efêmeras do navegador.
   const local = house.bots ? [] : [Keypair.generate(), Keypair.generate(), Keypair.generate()];
-  const botKeys = (house.bots ?? local.map((k) => k.publicKey)).slice(0, Math.max(2, (opts.clubs ?? 20) - 1));
-  const winners: PublicKey[] = [];
-  let b = 0;
-  for (let pos = 1; pos <= 3; pos++) winners.push(pos === userRank ? payer.publicKey : botKeys[b++]!);
-  const owners = [payer.publicKey, ...botKeys];
+  const members = existing ? (opts.members ?? []) : [];
+  const botKeys = (house.bots ?? local.map((k) => k.publicKey)).slice(0, Math.max(2, (opts.clubs ?? 20) - 1 - members.length));
+  let winners: PublicKey[] = [];
+  if (opts.winners) winners = opts.winners(botKeys);
+  else {
+    let b = 0;
+    for (let pos = 1; pos <= 3; pos++) winners.push(pos === userRank ? payer.publicKey : botKeys[b++]!);
+  }
+  const owners = [payer.publicKey, ...members, ...botKeys];
   if (split) await assertHouseFunds(conn, house, principal * BigInt(botKeys.length));
   const chunk = <T,>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
@@ -243,11 +253,14 @@ export async function runSeasonSettlement(
   const rent = await conn.getMinimumBalanceForRentExemption(PLAYER_SPACE);
 
   // 4. A plataforma paga todos (payout, sem assinatura do jogador); os bots devolvem tudo à patrocinadora.
+  const firstBot = 1 + members.length;
   const botOut = (k: PublicKey, i: number) => {
-    const back = Number(principal) + prizes[i + 1]! + (playerInfos[i + 1]?.lamports ?? rent);
+    const back = Number(principal) + prizes[i + firstBot]! + (playerInfos[i + firstBot]?.lamports ?? rent);
     return [ixPayout(house.publicKey, division, k), SystemProgram.transfer({ fromPubkey: k, toPubkey: house.publicKey, lamports: back })];
   };
   const s3 = await house.send(conn, new Transaction().add(ixPayout(house.publicKey, division, payer.publicKey)), []);
+  // Os outros jogadores reais também recebem direto na carteira (sem assinar nada).
+  for (const part of chunk(members, 5)) await house.send(conn, new Transaction().add(...part.map((m) => ixPayout(house.publicKey, division, m))), []);
   if (local.length) await house.send(conn, new Transaction().add(...botKeys.flatMap(botOut)), local);
   else for (const part of chunk(botKeys.map((k, i) => [k, i] as const), 5)) await house.send(conn, new Transaction().add(...part.flatMap(([k, i]) => botOut(k, i))), []);
   onStep('withdraw', s3);
@@ -264,6 +277,7 @@ export async function runSeasonSettlement(
     yieldLamports: y,
     split: { first, second, third, worldCup, treasury: y - first - second - third - worldCup },
     userPrize: prizes[0]!,
+    prizes: Object.fromEntries(owners.slice(0, firstBot).map((o, i) => [o.toBase58(), prizes[i]!])),
     userPrincipalBack: Number(principal),
     sigs: { deposit: s1, settle: s2, withdraw: s3 },
   };

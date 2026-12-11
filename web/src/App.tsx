@@ -4,6 +4,7 @@ import { ConnectionProvider, WalletProvider } from '@solana/wallet-adapter-react
 import { WalletModalProvider, WalletMultiButton } from '@solana/wallet-adapter-react-ui';
 import { GameProvider, useGame, type Tab } from './lib/store';
 import { RPC } from './lib/solana';
+import { LeagueSync } from './components/LeagueSync';
 import { ProfileProvider } from './lib/profile';
 import { haptic, sound } from './lib/fx';
 import Home from './screens/Home';
@@ -116,6 +117,7 @@ export default function App() {
         <WalletModalProvider>
           <ProfileProvider>
             <GameProvider>
+              <LeagueSync />
               <Shell />
             </GameProvider>
           </ProfileProvider>

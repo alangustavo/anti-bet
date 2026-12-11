@@ -21,6 +21,22 @@ export const CLUB_COLORS: Record<string, string> = Object.fromEntries(
 
 export const BOT_IDS = CLUB_IDS.filter((id) => id !== USER_CLUB);
 
+/**
+ * Nomes escolhidos pelos jogadores (o próprio time e os da liga compartilhada, ids `p:<carteira>`).
+ * Têm prioridade sobre os nomes fixos do i18n.
+ */
+const CLUB_NAMES = new Map<string, string>();
+export const setClubName = (id: string, name: string | null | undefined) => (name ? CLUB_NAMES.set(id, name) : CLUB_NAMES.delete(id));
+export const clubNameOverride = (id: string) => CLUB_NAMES.get(id);
+
+/** Cor do clube; jogadores reais ganham uma cor estável derivada do id. */
+export function clubColor(id: string): string {
+  if (CLUB_COLORS[id]) return CLUB_COLORS[id]!;
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return `hsl(${h} 70% 60%)`;
+}
+
 export function toPool(assets: Asset[]): PoolAsset[] {
   return assets.map((a) => ({ id: a.id, position: a.position }));
 }

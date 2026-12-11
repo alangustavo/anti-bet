@@ -2,7 +2,15 @@ import { botLineup, dailyReturns, SEASON, seasonPlayoff, simulateSeason, teamPer
 import { dailyCloses, pool, type Asset } from './market';
 import { BOT_IDS, CLUB_IDS, OTHER_CLUBS, toPool, USER_CLUB } from './squad';
 
+/** Outro jogador real da liga compartilhada: id `p:<carteira>` e a escalação salva no servidor. */
+export interface SeasonMember {
+  id: string;
+  lineup: Lineup | null;
+}
+
 export interface SeasonData {
+  /** Os 28 clubes da liga: o usuário, os jogadores reais e os bots que completam a tabela. */
+  clubs: string[];
   rounds: SeasonRound[];
   /** Escalação de cada técnico na temporada: os 28 da Liga 1 e os das outras ligas. */
   lineups: Record<string, Lineup>;
@@ -19,14 +27,14 @@ export interface SeasonData {
  * Ativos da temporada simulada: os de maior market cap de cada posição + o elenco do usuário.
  * Limita as chamadas de velas diárias à CoinGecko (cerca de 40 ativos em vez de 100).
  */
-function seasonPool(assets: Asset[], lineup: Lineup): Asset[] {
+function seasonPool(assets: Asset[], lineups: Lineup[]): Asset[] {
   const pick = (pos: Asset['position'], n: number) =>
     assets
       .filter((a) => a.position === pos)
       .sort((a, b) => b.mcap - a.mcap)
       .slice(0, n);
   const ids = new Set([...pick('GK', 3), ...pick('DEF', 12), ...pick('MID', 12), ...pick('FWD', 14)].map((a) => a.id));
-  lineup.picks.forEach((p) => ids.add(p.assetId));
+  for (const l of lineups) l.picks.forEach((p) => ids.add(p.assetId));
   return assets.filter((a) => ids.has(a.id));
 }
 
@@ -41,8 +49,17 @@ export class NotEnoughDays extends Error {
 }
 
 /** 58 dias reais da CoinGecko (54 rodadas + 4 de mata-mata), alinhados por dia UTC; `offset` recua a janela em dias. */
-export async function buildSeason(assets: Asset[], lineup: Lineup, offset: number, onProgress: (done: number, total: number) => void): Promise<SeasonData> {
-  const league = seasonPool(assets, lineup);
+export async function buildSeason(
+  assets: Asset[],
+  lineup: Lineup,
+  offset: number,
+  onProgress: (done: number, total: number) => void,
+  members: SeasonMember[] = [],
+): Promise<SeasonData> {
+  // Escalações de outros jogadores só valem se todos os ativos estiverem no mercado atual.
+  const known = new Set(assets.map((a) => a.id));
+  const valid = (l: Lineup | null): l is Lineup => !!l && Array.isArray(l.picks) && l.picks.length > 0 && l.picks.every((p) => known.has(p.assetId));
+  const league = seasonPool(assets, [lineup, ...members.map((m) => m.lineup).filter(valid)]);
   let done = 0;
   const series = await pool(league, 8, async (a) => {
     const s = await dailyCloses(a.id, 90);
@@ -63,13 +80,17 @@ export async function buildSeason(assets: Asset[], lineup: Lineup, offset: numbe
   const p = toPool(league);
   const seed = `temporada-${window[0]}`;
   const lineups: Record<string, Lineup> = { [USER_CLUB]: lineup };
-  for (const id of BOT_IDS) lineups[id] = botLineup(id, p, seed);
+  // Jogadores reais primeiro; os bots completam as vagas até 28 clubes.
+  for (const m of members) lineups[m.id] = valid(m.lineup) ? m.lineup : botLineup(m.id, p, seed);
+  const bots = BOT_IDS.slice(0, CLUB_IDS.length - 1 - members.length);
+  for (const id of bots) lineups[id] = botLineup(id, p, seed);
   for (const c of OTHER_CLUBS) lineups[c.id] = botLineup(c.id, p, seed);
+  const clubs = [USER_CLUB, ...members.map((m) => m.id), ...bots];
   const leagueReturns = returns.slice(0, SEASON.rounds);
-  const rounds = simulateSeason(CLUB_IDS, (c) => lineups[c]!, leagueReturns);
+  const rounds = simulateSeason(clubs, (c) => lineups[c]!, leagueReturns);
   // Mata-mata do G-4 com os 4 dias seguintes; campo neutro.
   const seeds = rounds.at(-1)!.table.slice(0, SEASON.playoff.teams).map((r) => r.clubId);
   const knockout = returns.slice(SEASON.rounds);
   const playoff = seasonPlayoff(seeds, (club, day) => teamPerformance(lineups[club]!, knockout[day]!, 'neutral').ret);
-  return { rounds, lineups, returns: leagueReturns, playoff, from: new Date(window[0]! * 86_400_000), to: new Date(window.at(-1)! * 86_400_000), assets: league.length };
+  return { clubs, rounds, lineups, returns: leagueReturns, playoff, from: new Date(window[0]! * 86_400_000), to: new Date(window.at(-1)! * 86_400_000), assets: league.length };
 }

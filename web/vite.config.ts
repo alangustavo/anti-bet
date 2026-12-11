@@ -63,7 +63,7 @@ export default defineConfig(({ mode }) => {
     resolve: { alias: { '@engine': fileURLToPath(new URL('../engine/src/index.ts', import.meta.url)) } },
     define: { 'process.env': {} },
     // Assinador da demo: rode `php -S 127.0.0.1:8787 -t proxy` com DEMO_SPONSOR_SEED no ambiente.
-    server: { host: true, port: 5173, proxy: { '/api/demo.php': { target: 'http://127.0.0.1:8787', rewrite: (p) => p.replace(/^\/api/, '') } } },
+    server: { host: true, port: 5173, proxy: { '/api/demo.php': { target: 'http://127.0.0.1:8787', rewrite: (p) => p.replace(/^\/api/, '') }, '/api/league.php': { target: 'http://127.0.0.1:8787', rewrite: (p) => p.replace(/^\/api/, '') } } },
     build: { target: 'es2022', chunkSizeWarningLimit: 2000 },
   };
 });

@@ -1,7 +1,8 @@
 <?php
 // Ed25519 (RFC 8032) em PHP puro, com BCMath. A Hostinger não oferece sodium nem Ed25519 no OpenSSL,
 // e a carteira patrocinadora da demo precisa assinar transações Solana no servidor.
-// Só assina: não verifica, e não é otimizado (alguns milissegundos por assinatura bastam aqui).
+// Assina (patrocinadora) e verifica (login dos jogadores na liga). Não é otimizado: alguns
+// milissegundos por operação bastam aqui.
 declare(strict_types=1);
 
 final class Ed25519
@@ -46,6 +47,23 @@ final class Ed25519
         return $R . self::toLe($S, 32);
     }
 
+    /** Confere uma assinatura Ed25519 (64 bytes) de `$message` pela chave pública de 32 bytes. */
+    public static function verify(string $sig, string $message, string $pub): bool
+    {
+        if (strlen($sig) !== 64 || strlen($pub) !== 32) return false;
+        if (function_exists('sodium_crypto_sign_verify_detached')) {
+            return sodium_crypto_sign_verify_detached($sig, $message, $pub);
+        }
+        $R = self::decode(substr($sig, 0, 32));
+        $A = self::decode($pub);
+        if ($R === null || $A === null) return false;
+        $S = self::fromLe(substr($sig, 32, 32));
+        if (bccomp($S, self::L) >= 0) return false;
+        $k = bcmod(self::fromLe(hash('sha512', substr($sig, 0, 32) . $pub . $message, true)), self::L);
+        // [S]B == R + [k]A
+        return self::encode(self::mul($S)) === self::encode(self::add($R, self::mulPoint($k, $A)));
+    }
+
     // ---------------------------------------------------------------- aritmética
 
     private static function m(string $x): string
@@ -86,6 +104,39 @@ final class Ed25519
             $k = bcdiv($k, '2', 0);
         }
         return $q;
+    }
+
+    /** Escalar × ponto qualquer. */
+    private static function mulPoint(string $k, array $p): array
+    {
+        $q = ['0', '1', '1', '0'];
+        while (bccomp($k, '0') > 0) {
+            if (bcmod($k, '2') === '1') $q = self::add($q, $p);
+            $p = self::add($p, $p);
+            $k = bcdiv($k, '2', 0);
+        }
+        return $q;
+    }
+
+    /** Ponto comprimido (32 bytes) para coordenadas estendidas; null se não estiver na curva. */
+    private static function decode(string $s): ?array
+    {
+        $sign = ord($s[31]) >> 7;
+        $s[31] = chr(ord($s[31]) & 127);
+        $y = self::fromLe($s);
+        if (bccomp($y, self::P) >= 0) return null;
+        $yy = self::m(bcmul($y, $y));
+        $u = self::m(bcsub($yy, '1'));
+        $v = self::m(bcadd(bcmul(self::D, $yy), '1'));
+        $x2 = self::m(bcmul($u, self::inv($v)));
+        $x = bcpowmod($x2, bcdiv(bcadd(self::P, '3'), '8', 0), self::P);
+        if (self::m(bcsub(bcmul($x, $x), $x2)) !== '0') {
+            $x = self::m(bcmul($x, bcpowmod('2', bcdiv(bcsub(self::P, '1'), '4', 0), self::P)));
+            if (self::m(bcsub(bcmul($x, $x), $x2)) !== '0') return null;
+        }
+        if ($x === '0' && $sign === 1) return null;
+        if ((int)bcmod($x, '2') !== $sign) $x = self::m(bcsub(self::P, $x));
+        return [$x, $y, '1', self::m(bcmul($x, $y))];
     }
 
     private static function encode(array $pt): string

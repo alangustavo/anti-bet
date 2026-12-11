@@ -28,6 +28,8 @@ interface Profile {
   error: string | null;
   /** A carteira consegue assinar mensagens? (algumas só assinam transações) */
   canSign: boolean;
+  /** Registro das tentativas de login (diagnóstico no celular, sem console). */
+  log: string[];
   /** Como o próximo toque vai pedir a assinatura. */
   method: SignMethod | null;
   signIn: () => Promise<void>;
@@ -96,6 +98,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     return m;
   }, [isMwa, walletSignIn, signMessage, signTransaction]);
   const [attempt, setAttempt] = useState(0);
+  const [log, setLog] = useState<string[]>([]);
+  const note = useCallback((m: string) => setLog((l) => [...l.slice(-7), `${new Date().toISOString().slice(11, 19)} ${m}`]), []);
   useEffect(() => setAttempt(0), [address]);
   const method: SignMethod | null = methods.length ? methods[attempt % methods.length] : null;
 
@@ -114,6 +118,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     if (!publicKey || !method) return;
     // Tocar de novo com um pedido parado (carteira não mostrou nada) passa para a próxima forma.
     if (signing) {
+      note(`${method}: sem resposta, próxima forma`);
       setAttempt((a) => a + 1);
       setSigning(false);
       setError('retry');
@@ -139,6 +144,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       pending = signMessage!(bytes).then((sig) => ({ bytes, sig, key: publicKey.toBytes() }));
     } else {
       if (!blockhash.current) {
+        note('tx: blockhash ainda não carregou');
         setError('retry');
         return;
       }
@@ -152,15 +158,20 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
         return { bytes: signed.serializeMessage(), sig, key: publicKey.toBytes() };
       });
     }
+    note(`${method}: pedido enviado (${wallet?.adapter.name ?? '?'})`);
     setSigning(true);
     setError(null);
     try {
       const { bytes, sig, key } = await pending;
       // Confere a assinatura com a chave pública antes de aceitar o login.
       if (!ed25519.verify(sig, bytes, key)) throw new Error('invalid signature');
+      note(`${method}: assinado`);
       persist({ role: stored?.role ?? null, signedAt: issued, message: text, signature: b64(sig) });
       setError(null);
     } catch (e) {
+      const err = e as Error & { cause?: unknown };
+      const cause = err?.cause instanceof Error ? ` ← ${err.cause.message}` : '';
+      note(`${method}: erro ${err?.name ?? ''} ${err?.message ?? String(e)}${cause}`);
       if (methods.length > 1) {
         setAttempt((a) => a + 1);
         setError('retry');
@@ -168,7 +179,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     } finally {
       setSigning(false);
     }
-  }, [publicKey, method, methods, signing, walletSignIn, signMessage, signTransaction, persist, stored]);
+  }, [publicKey, method, methods, signing, walletSignIn, signMessage, signTransaction, persist, stored, note, wallet]);
 
   const setRole = useCallback((role: Role | null) => stored && persist({ ...stored, role }), [stored, persist]);
   const signOut = useCallback(() => {
@@ -177,8 +188,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, [persist, disconnect]);
 
   const value = useMemo<Profile>(
-    () => ({ address, signedIn: !!address && !!stored, role: stored?.role ?? null, signing, error, canSign: !!method, method, signIn, setRole, signOut }),
-    [address, stored, signing, error, method, signIn, setRole, signOut],
+    () => ({ address, signedIn: !!address && !!stored, role: stored?.role ?? null, signing, error, canSign: !!method, method, log, signIn, setRole, signOut }),
+    [address, stored, signing, error, method, log, signIn, setRole, signOut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

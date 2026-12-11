@@ -3,7 +3,7 @@
 // fica guardado por carteira neste aparelho.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
-import { PublicKey, Transaction, TransactionInstruction } from '@solana/web3.js';
+import { PublicKey, TransactionInstruction, TransactionMessage, VersionedTransaction } from '@solana/web3.js';
 import { Buffer } from 'buffer';
 import { ed25519 } from '@noble/curves/ed25519.js';
 
@@ -148,14 +148,22 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
         setError('retry');
         return;
       }
-      const tx = new Transaction({ feePayer: publicKey, recentBlockhash: blockhash.current }).add(
-        new TransactionInstruction({ programId: MEMO, keys: [{ pubkey: publicKey, isSigner: true, isWritable: false }], data: Buffer.from(text, 'utf8') }),
-      );
+      // VersionedTransaction: o Mobile Wallet Adapter serializa Transaction (legacy) exigindo
+      // todas as assinaturas e falha antes de chegar à carteira ("Missing signature").
+      const msg = new TransactionMessage({
+        payerKey: publicKey,
+        recentBlockhash: blockhash.current,
+        instructions: [
+          new TransactionInstruction({ programId: MEMO, keys: [{ pubkey: publicKey, isSigner: true, isWritable: false }], data: Buffer.from(text, 'utf8') }),
+        ],
+      }).compileToLegacyMessage();
       // Só assinada, nunca enviada: nenhuma taxa é cobrada.
-      pending = signTransaction!(tx).then((signed) => {
-        const sig = signed.signatures.find((s) => s.publicKey.equals(publicKey))?.signature;
-        if (!sig) throw new Error('no signature returned');
-        return { bytes: signed.serializeMessage(), sig, key: publicKey.toBytes() };
+      pending = signTransaction!(new VersionedTransaction(msg)).then((signed) => {
+        const keys = signed.message.staticAccountKeys;
+        const i = keys.findIndex((k) => k.equals(publicKey));
+        const sig = i >= 0 ? signed.signatures[i] : undefined;
+        if (!sig || sig.every((b) => b === 0)) throw new Error('no signature returned');
+        return { bytes: signed.message.serialize(), sig, key: publicKey.toBytes() };
       });
     }
     note(`${method}: pedido enviado (${wallet?.adapter.name ?? '?'})`);

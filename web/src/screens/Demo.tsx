@@ -85,8 +85,9 @@ export default function Demo() {
   useEffect(() => () => void (timer.current && clearInterval(timer.current)), []);
 
   const start = async (off = offset) => {
-    // Só joga quem depositou: a Demo é o que fecha a liga e libera o depósito.
-    if (!lineup || !assets.length || info.usd == null) return;
+    // Logado, só joga quem depositou: a Demo é o que fecha a liga e libera o depósito.
+    // Sem login, joga a temporada simulada; a liquidação na Solana fica travada no fim.
+    if (!lineup || !assets.length || (profile.signedIn && info.usd == null)) return;
     setErr(null);
     setPhase('loading');
     setProgress([0, 0]);
@@ -193,13 +194,14 @@ export default function Demo() {
             </div>
             <LeagueStatus mine={info.mine} last={info.last} me={publicKey?.toBase58() ?? null} />
             {err && <div className="card" style={{ borderColor: 'var(--red)' }}>⚠️ {err}</div>}
-            {info.loaded && info.usd == null ? (
+            {!profile.signedIn && <p className="sim-seal small">🔒 {t.demo.guestNote}</p>}
+            {profile.signedIn && info.loaded && info.usd == null ? (
               <div className="stack">
                 <p className="small muted" style={{ margin: 0 }}>{t.demo.needDeposit}</p>
                 <DepositCard autoOpen onDeposited={info.refresh} />
               </div>
             ) : (
-              <button className="btn primary block" onClick={() => start()} disabled={!info.loaded || (!!info.mine && info.mine.status === 'closing' && info.mine.closer?.address !== publicKey?.toBase58())}>
+              <button className="btn primary block" onClick={() => start()} disabled={(profile.signedIn && !info.loaded) || (!!info.mine && info.mine.status === 'closing' && info.mine.closer?.address !== publicKey?.toBase58())}>
                 {info.mine ? t.demo.kickoffShared(info.mine.members.length) : t.demo.kickoff}
               </button>
             )}
@@ -522,6 +524,7 @@ function Settlement({ rank, season, shared, onClosed }: { rank: number; season: 
   };
 
   const running = state === 'running';
+  const { go } = useGame();
   return (
     <motion.div className="card glow" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
       <div className="row between">
@@ -556,7 +559,12 @@ function Settlement({ rank, season, shared, onClosed }: { rank: number; season: 
 
       {err && <div className="tip mt12" style={{ borderColor: 'var(--red)', color: '#ffd0d8', background: 'rgba(255,90,118,.08)' }}>⚠️ {err}</div>}
 
-      {userTurn ? (
+      {!profile.signedIn ? (
+        <div className="stack mt16" style={{ gap: 8 }}>
+          <p className="sim-seal small">🔒 {t.demo.guestLocked}</p>
+          <button className="btn primary block" onClick={() => go('home')}>{t.demo.guestCta}</button>
+        </div>
+      ) : userTurn ? (
         <button
           className="btn primary block mt16"
           onClick={() => {

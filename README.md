@@ -37,22 +37,26 @@ The sponsorship side grows into a **marketplace of leagues funded by investors**
 
 ## Try it in 2 minutes (judges)
 
-You need a **devnet wallet** (Phantom, Solflare or Backpack, set to devnet; the Mobile Wallet Adapter on Android) with a little free SOL from https://faucet.solana.com (0.05 SOL is plenty). Until you sign in, only **Home** and **How it works** are open.
+**Without a wallet (1 minute):** open https://antibet.jornadio.com (switch to **EN** at the top), tap **Demo** and then **Kick-off**. The app pulls 90 days of real daily candles from CoinGecko for about 50 assets (crypto, tokenized gold and 5 tokenized stocks) and plays a full season in the official format, **28 clubs, 54 home-and-away rounds and the top-4 final knockout** (58 real days), in about 15 seconds. You see the table, the knockout and the podium. **Paying out the prizes and settling on Solana need a wallet and a deposit**, so without one the season stops before the on-chain step. **How it works** (the **?** button) is also open.
 
-1. Open https://antibet.jornadio.com (switch to **EN** at the top). On **Home**, **connect** and **sign in**: a free message signature (Sign-In With Solana style), no transaction. Choose **Player**.
-2. Tap **Demo**. If you have no deposit yet, the deposit card opens right there: pick the **US$10** tier (0.01 devnet SOL at the demo scale of US$1 = 0.001 SOL) and sign. **That is the only transaction you sign.**
-3. Tap **Kick-off**. The app pulls 90 days of real daily candles from CoinGecko for about 50 assets (crypto, tokenized gold and 5 tokenized stocks). It then plays a full season in the official format, **28 clubs, 54 home-and-away rounds and the top-4 final knockout** (58 real days), in about 15 seconds. Your deposit is one of the 28 clubs.
-4. At the end, tap **Run on Solana**. Three real devnet transactions run, each linked to Solana Explorer:
+**With a wallet (the full loop on Solana devnet, about 3 minutes the first time):**
+
+1. **Install Phantom** as a browser extension from https://phantom.com/download (Chrome, Brave, Edge or Firefox; on Android, the Phantom app works through the Mobile Wallet Adapter). Create a new wallet: a test wallet is enough, do not use one that holds real funds.
+2. **Switch Phantom to devnet:** Settings → Developer Settings → turn on **Testnet Mode** → choose **Solana Devnet**. Devnet SOL has no value.
+3. **Get free devnet SOL:** copy your address in Phantom, open https://faucet.solana.com, paste it, choose **Devnet** and request **0.5 SOL** (0.05 SOL is plenty for the Demo). The faucet is rate-limited; if it refuses, wait a little or sign in with GitHub on the faucet page for a higher limit. With the Solana CLI you can also run `solana airdrop 0.5 <YOUR_ADDRESS> --url devnet`.
+4. Open https://antibet.jornadio.com, tap **Select Wallet** → **Phantom** → **Sign in**: a free message signature (Sign-In With Solana style), no transaction. Choose **Player**. Squad, Friendly and Sponsors unlock.
+5. Tap **Demo**. If you have no deposit yet, the deposit card opens right there: pick the **US$10** tier (0.01 devnet SOL at the demo scale of US$1 = 0.001 SOL) and sign. **That is the only transaction you sign.**
+6. Tap **Kick-off**. Your deposit is one of the 28 clubs.
+7. At the end, tap **Run on Solana**. Three real devnet transactions run, each linked to Solana Explorer:
    - the other **27 clubs deposit** into your league's vault (bots whose keys live on the server);
    - the league **lends the whole principal to an on-chain lending reserve** (a simulated lending protocol) and gets it back **with interest computed by the program: 7% APY × 2/12 of a year**; then `settle` splits only that interest 40/22/13 to the real top 3, 20% to the World Cup vault and 5% to the protocol;
    - `payout`: **the platform pays everyone**, 100% of the principal + any prize, straight to each owner, with no signature from the player (bots return everything to the demo sponsor).
-   The demo sponsor pays for the bots and the payouts, so your wallet just receives: **principal + prize − one network fee**. The screen shows your live on-chain balance.
-5. Then try the other screens:
+   The demo sponsor pays for the bots and the payouts, so your wallet just receives: **principal + prize − one network fee**. The screen shows your live on-chain balance (Phantom's own balance can take a few seconds to catch up).
+8. Then try the other screens:
    - **Squad**: build a 1-3-3-4 line-up, go long or short on each asset, pick a captain. Tokenized stocks and gold carry an **RWA** tag.
    - **Friendly**: a 15-minute live match driven by real-time prices, or a 2-minute replay of the real market.
    - **Sponsors**: investors sponsor good coaches to see their private data and run a one-day knockout cup.
    - **Flash League** (on Home): today's sponsored 00:00–06:00 UTC league, six one-hour rounds ranked by portfolio return on real CoinGecko prices (5-minute `market_chart` series read at each hour close), with the 70/20/10 prize (simulated on that screen, see Status). Save your 4-coin portfolio: saved after the 00:00 UTC lock, it plays tomorrow's league and shows today as an off-table preview.
-   - **How it works** (the **?** button, or `/#faq`): the 2027 calendar, the round rules, the World Cup criteria, where the yield comes from and what is real or simulated.
 
 If a Demo ever stops halfway, a **Recover** card on Home finds any vault where your deposit is still locked and returns it in one signature.
 

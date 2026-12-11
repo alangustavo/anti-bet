@@ -24,7 +24,8 @@ const TABS: { id: Tab; ico: string }[] = [
   { id: 'sponsor', ico: '🤝' },
 ];
 
-const OPEN_TABS: Tab[] = ['home', 'faq'];
+// A Demo abre sem carteira: a temporada simulada só usa dados da CoinGecko. A liquidação na Solana pede login e depósito.
+const OPEN_TABS: Tab[] = ['home', 'demo', 'faq'];
 
 function Shell() {
   const { tab, go, toast, notify } = useGame();

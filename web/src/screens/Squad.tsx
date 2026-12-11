@@ -29,6 +29,7 @@ export function ScoutBody({ asset, footer, short }: { asset: Asset; footer?: Rea
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <h2>{asset.symbol}</h2>
             <span className={`risk ${riskClass}`}>{t.risk[asset.risk]}</span>
+            {asset.rwa && <span className="rwa-tag">RWA</span>}
             {short && <span className="side-tag short">▼ {t.common.short}</span>}
           </div>
           <div className="muted small">
@@ -352,7 +353,7 @@ function MarketList({
             >
               <img src={a.image} alt="" />
               <div>
-                <b style={{ color: 'var(--ice)' }}>{a.symbol}</b> <span className="muted small">{a.name}</span>
+                <b style={{ color: 'var(--ice)' }}>{a.symbol}</b> {a.rwa && <span className="rwa-tag">RWA</span>} <span className="muted small">{a.name}</span>
                 <div className="small muted">
                   {t.risk[a.risk]} · <span className={a.change24h >= 0 ? 'up' : 'down'}>{fmtPct(a.change24h)}</span>
                 </div>

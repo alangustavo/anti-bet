@@ -47,6 +47,32 @@ export interface Asset {
   sparkline: number[];
   risk: RiskProfile;
   scout: ScoutCard;
+  /** Ativo do mundo real tokenizado (ouro dos goleiros e as ações tokenizadas). */
+  rwa: boolean;
+}
+
+/** RWA no elenco: as maiores ações tokenizadas, uma por empresa. Nenhuma entra no Top 100 por valor de mercado. */
+const RWA_STOCKS = 5;
+const GOLD = ['pax-gold', 'tether-gold'];
+/** Só empresas listadas em bolsa: a categoria também traz pré-IPO (SpaceX) e preferenciais que quase não oscilam (STRC). */
+const LISTED = new Set(['nvda', 'tsla', 'aapl', 'googl', 'msft', 'amzn', 'meta', 'avgo', 'nflx', 'amd', 'coin', 'crcl', 'hood', 'mstr', 'spy', 'qqq']);
+
+async function topStocks(): Promise<CgMarket[]> {
+  try {
+    const list = await cg<CgMarket[]>('markets', { category: 'tokenized-stock', per_page: '250' });
+    // Mais de um emissor por ação (NVDAX, NVDAB, NVDAON...): fica a de maior valor de mercado.
+    const seen = new Set<string>();
+    return [...list]
+      .sort((a, b) => b.market_cap - a.market_cap)
+      .filter((m) => m.market_cap > 0 && (m.sparkline_in_7d?.price.length ?? 0) >= 24)
+      .filter((m) => {
+        const k = m.symbol.toLowerCase().replace(/(on|[xb])$/, '');
+        return LISTED.has(k) && !seen.has(k) && !!seen.add(k);
+      })
+      .slice(0, RWA_STOCKS);
+  } catch {
+    return []; // sem a categoria, o jogo segue com o Top 100
+  }
 }
 
 /** Escudo dourado da spec: ouro tokenizado e BTC. */
@@ -69,19 +95,21 @@ function dailyVol(spark: number[]): number {
 
 /**
  * Elenco liberado da Série D: Top 100 da CoinGecko, sem stablecoins nem versões
- * wrapped/staked. Goleiros = ouro tokenizado/BTC; o resto é dividido por volatilidade:
+ * wrapped/staked, mais as 5 maiores ações tokenizadas (RWA). Goleiros = ouro tokenizado/BTC; o resto é dividido por volatilidade:
  * os mais calmos defendem, os do meio armam, os explosivos atacam.
  */
 export async function loadUniverse(): Promise<Asset[]> {
-  const [top, gks] = await Promise.all([
+  const [top, gks, stocks] = await Promise.all([
     cg<CgMarket[]>('markets', { per_page: '100', page: '1' }),
     cg<CgMarket[]>('markets', { ids: GOALKEEPERS.join(','), per_page: '50' }),
+    topStocks(),
   ]);
+  const rwa = new Set([...GOLD, ...stocks.map((m) => m.id)]);
   const byId = new Map<string, CgMarket>();
-  for (const m of [...gks, ...top]) byId.set(m.id, m);
+  for (const m of [...stocks, ...gks, ...top]) byId.set(m.id, m);
   // Fora também quem quase não oscila (títulos do Tesouro tokenizados, fundos de yield): não é jogo.
   const all = [...byId.values()].filter(
-    (m) => GOALKEEPERS.includes(m.id) || (!isStable(m) && !EXCLUDE.test(m.id) && dailyVol(m.sparkline_in_7d?.price ?? []) >= 0.003),
+    (m) => GOALKEEPERS.includes(m.id) || rwa.has(m.id) || (!isStable(m) && !EXCLUDE.test(m.id) && dailyVol(m.sparkline_in_7d?.price ?? []) >= 0.003),
   );
 
   const vol = new Map(all.map((m) => [m.id, dailyVol(m.sparkline_in_7d?.price ?? [])]));
@@ -116,6 +144,7 @@ export async function loadUniverse(): Promise<Asset[]> {
         sparkline: m.sparkline_in_7d?.price ?? [],
         risk: riskProfile(vol.get(m.id)!),
         scout: scoutCard(inputs[i]!),
+        rwa: rwa.has(m.id),
       } satisfies Asset;
     })
     .sort((a, b) => b.mcap - a.mcap);

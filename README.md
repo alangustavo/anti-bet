@@ -85,7 +85,7 @@ The CoinGecko API is the game engine. Every goal, table and prize comes from rea
 
 | Endpoint | Used for |
 |---|---|
-| `/coins/markets` | The main league's asset universe (top 100 by market cap + defensive assets), scouting cards (liquidity, risk profile), sparklines |
+| `/coins/markets` | The main league's asset universe: the top 100 by market cap, tokenized gold in goal, and the **5 largest tokenized stocks (RWA)**, which no top-100 list would include. Also the scouting cards (liquidity, risk profile) and sparklines |
 | `/coins/markets?category=…` | **The long tail.** Narrative leagues (tokenized stocks, AI, DePIN, memecoins, gaming…) take their coins straight from the category, past the top 100, so a sponsor can run a league on assets the main table never sees. The same lists build the sector map behind the sponsor dossier's "which crypto types this coach gets right" |
 | `/coins/{id}/ohlc` | 90 days of daily closes per asset. These drive every league round (54 rounds + 4 knockout days = 58 real days) |
 | `/coins/{id}/market_chart` | 5-minute series for the Friendly replay, the Day Cup's three 8-hour windows and the Flash League's six hourly closes (00:00–06:00 UTC) |
@@ -191,6 +191,7 @@ Next steps:
 - On-chain sponsorship contracts.
 - Wire the app's sponsored leagues and Flash League to `settle_sponsored`. The program already pays 70/20/10 on devnet (tested end to end with `contracts/scripts/test-sponsored.mjs`); in the app those two screens still show the prize as a simulation, and the on-chain settlement you can run from the app today is the Demo season.
 - Publish the line-up commit on-chain at each 00:00 UTC lock.
+- **Trading-hours leagues** for tokenized stocks: rounds that open and close inside the US stock-market session, to find the coaches who read that market best (the overnight Flash League is the wrong clock for stocks).
 
 ## License
 

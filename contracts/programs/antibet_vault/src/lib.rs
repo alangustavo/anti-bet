@@ -73,6 +73,12 @@ pub mod antibet_vault {
         instructions::lending::handle_repay(ctx)
     }
 
+    /// A plataforma paga o jogador (principal + prêmio vão sempre ao dono registrado), sem a
+    /// assinatura dele. Liberado depois do settle (ou da carência).
+    pub fn payout(ctx: Context<Payout>) -> Result<()> {
+        instructions::league::handle_payout(ctx)
+    }
+
     /// Distribui o superpote da Copa do Mundo: 50/30/20.
     pub fn distribute_world_cup(ctx: Context<DistributeWorldCup>) -> Result<()> {
         instructions::world_cup::handle_distribute_world_cup(ctx)

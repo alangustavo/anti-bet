@@ -1,13 +1,15 @@
-import { botLineup, dailyReturns, LEAGUE, simulateSeason, type Lineup, type Returns, type SeasonRound } from '@engine';
+import { botLineup, dailyReturns, SEASON, seasonPlayoff, simulateSeason, teamPerformance, type Lineup, type PlayoffResult, type Returns, type SeasonRound } from '@engine';
 import { dailyCloses, pool, type Asset } from './market';
 import { BOT_IDS, CLUB_IDS, OTHER_CLUBS, toPool, USER_CLUB } from './squad';
 
 export interface SeasonData {
   rounds: SeasonRound[];
-  /** Escalação de cada técnico na temporada: os 20 da Liga 1 e os das outras ligas. */
+  /** Escalação de cada técnico na temporada: os 28 da Liga 1 e os das outras ligas. */
   lineups: Record<string, Lineup>;
-  /** Retornos diários reais (um por rodada). */
+  /** Retornos diários reais (um por rodada dos pontos corridos). */
   returns: Returns[];
+  /** Mata-mata final do G-4 (semifinais e final, 2 dias cada) com os 4 dias seguintes. */
+  playoff: PlayoffResult;
   from: Date;
   to: Date;
   assets: number;
@@ -38,7 +40,7 @@ export class NotEnoughDays extends Error {
   }
 }
 
-/** 38 dias reais da CoinGecko, alinhados por dia UTC; `offset` recua a janela em dias. */
+/** 58 dias reais da CoinGecko (54 rodadas + 4 de mata-mata), alinhados por dia UTC; `offset` recua a janela em dias. */
 export async function buildSeason(assets: Asset[], lineup: Lineup, offset: number, onProgress: (done: number, total: number) => void): Promise<SeasonData> {
   const league = seasonPool(assets, lineup);
   let done = 0;
@@ -51,7 +53,7 @@ export async function buildSeason(assets: Asset[], lineup: Lineup, offset: numbe
   const day = (t: number) => Math.floor(t / 86_400_000);
   const maps = series.map(([id, s]) => [id, new Map(s.map((c) => [day(c.t), c.close]))] as const);
   const common = [...maps[0]![1].keys()].filter((d) => maps.every(([, m]) => m.has(d))).sort((x, y) => x - y);
-  const need = LEAGUE.rounds + 1;
+  const need = SEASON.rounds + SEASON.playoffDays + 1;
   if (common.length < need) throw new NotEnoughDays(common.length, need);
   const end = common.length - offset;
   const window = common.slice(Math.max(0, end - need), end);
@@ -63,6 +65,11 @@ export async function buildSeason(assets: Asset[], lineup: Lineup, offset: numbe
   const lineups: Record<string, Lineup> = { [USER_CLUB]: lineup };
   for (const id of BOT_IDS) lineups[id] = botLineup(id, p, seed);
   for (const c of OTHER_CLUBS) lineups[c.id] = botLineup(c.id, p, seed);
-  const rounds = simulateSeason(CLUB_IDS, (c) => lineups[c]!, returns);
-  return { rounds, lineups, returns, from: new Date(window[0]! * 86_400_000), to: new Date(window.at(-1)! * 86_400_000), assets: league.length };
+  const leagueReturns = returns.slice(0, SEASON.rounds);
+  const rounds = simulateSeason(CLUB_IDS, (c) => lineups[c]!, leagueReturns);
+  // Mata-mata do G-4 com os 4 dias seguintes; campo neutro.
+  const seeds = rounds.at(-1)!.table.slice(0, SEASON.playoff.teams).map((r) => r.clubId);
+  const knockout = returns.slice(SEASON.rounds);
+  const playoff = seasonPlayoff(seeds, (club, day) => teamPerformance(lineups[club]!, knockout[day]!, 'neutral').ret);
+  return { rounds, lineups, returns: leagueReturns, playoff, from: new Date(window[0]! * 86_400_000), to: new Date(window.at(-1)! * 86_400_000), assets: league.length };
 }

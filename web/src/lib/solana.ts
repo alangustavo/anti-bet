@@ -73,6 +73,10 @@ export const ixSettle = (authority: PublicKey, division: PublicKey, winners: [Pu
     ...winners.map((w) => meta(playerPda(division, w), false, true)),
   ]);
 
+/** A plataforma paga o jogador: principal + prêmio vão ao dono registrado, sem a assinatura dele. */
+export const ixPayout = (caller: PublicKey, division: PublicKey, owner: PublicKey) =>
+  ix('payout', [meta(caller, true, true), meta(division, false, true), meta(owner, false, true), meta(playerPda(division, owner), false, true)]);
+
 /** Financeira simulada (devnet): recebe o principal das ligas e devolve principal + juros. */
 export const RESERVE = PublicKey.findProgramAddressSync([Buffer.from('lending_reserve')], PROGRAM_ID)[0];
 export const loanPda = (division: PublicKey) => PublicKey.findProgramAddressSync([Buffer.from('loan'), division.toBuffer()], PROGRAM_ID)[0];
@@ -160,8 +164,9 @@ const PLAYER_SPACE = 8 + 32 + 32 + 8 + 8 + 1;
  * 2. a liga empresta todo o principal à financeira simulada (lend);
  * 3. a financeira devolve principal + juros de 7% a.a. × 2/12 (repay) e o settle divide só os
  *    juros: 40/22/13 ao pódio real da simulação, 20% ao Mundial, 5% ao protocolo;
- * 4. todos sacam 100% do principal (+ prêmio); os bots devolvem tudo à patrocinadora.
- * Com a carteira do usuário, ela assina só o próprio depósito e o próprio saque (+ prêmio − taxas).
+ * 4. a plataforma paga todos (payout): 100% do principal + prêmio vão direto a cada dono, sem
+ *    assinatura do jogador; os bots devolvem tudo à patrocinadora.
+ * Com a carteira do usuário, ela assina só o próprio depósito e só recebe (+ prêmio − taxa do depósito).
  * Sem patrocinadora, a carteira paga tudo, com 3 bots efêmeros.
  */
 export async function runSeasonSettlement(
@@ -217,22 +222,14 @@ export async function runSeasonSettlement(
   const prizes = playerInfos.map((info) => (info ? Number(info.data.readBigUInt64LE(8 + 32 + 32 + 8)) : 0));
   const rent = await conn.getMinimumBalanceForRentExemption(PLAYER_SPACE);
 
-  // 4. Saques: o do usuário e os dos bots, que devolvem tudo à patrocinadora.
+  // 4. A plataforma paga todos (payout, sem assinatura do jogador); os bots devolvem tudo à patrocinadora.
   const botOut = (k: PublicKey, i: number) => {
     const back = Number(principal) + prizes[i + 1]! + (playerInfos[i + 1]?.lamports ?? rent);
-    return [ixWithdraw(k, division), SystemProgram.transfer({ fromPubkey: k, toPubkey: house.publicKey, lamports: back })];
+    return [ixPayout(house.publicKey, division, k), SystemProgram.transfer({ fromPubkey: k, toPubkey: house.publicKey, lamports: back })];
   };
-  let s3: string;
-  if (split) {
-    s3 = await payer.send(conn, new Transaction().add(ixWithdraw(payer.publicKey, division)), []);
-    for (const part of chunk(botKeys.map((k, i) => [k, i] as const), 5)) await house.send(conn, new Transaction().add(...part.flatMap(([k, i]) => botOut(k, i))), []);
-  } else if (local.length) {
-    s3 = await payer.send(conn, new Transaction().add(ixWithdraw(payer.publicKey, division), ...botKeys.flatMap(botOut)), local);
-  } else {
-    const parts = chunk(botKeys.map((k, i) => [k, i] as const), 5);
-    s3 = await house.send(conn, new Transaction().add(ixWithdraw(payer.publicKey, division)), []);
-    for (const part of parts) await house.send(conn, new Transaction().add(...part.flatMap(([k, i]) => botOut(k, i))), []);
-  }
+  const s3 = await house.send(conn, new Transaction().add(ixPayout(house.publicKey, division, payer.publicKey)), []);
+  if (local.length) await house.send(conn, new Transaction().add(...botKeys.flatMap(botOut)), local);
+  else for (const part of chunk(botKeys.map((k, i) => [k, i] as const), 5)) await house.send(conn, new Transaction().add(...part.flatMap(([k, i]) => botOut(k, i))), []);
   onStep('withdraw', s3);
 
   const y = interest;

@@ -2,7 +2,7 @@
 // Assinante da carteira patrocinadora da demo (devnet).
 // A chave fica só no servidor (antibet-config.php, fora da pasta pública). O navegador monta as
 // transações da temporada e pede a assinatura; este script só assina o que passa numa lista fechada:
-// - instruções do programa Anti-Bet (create_league, deposit, accrue_yield, lend, repay, settle, withdraw) e
+// - instruções do programa Anti-Bet (create_league, deposit, accrue_yield, lend, repay, settle, payout, withdraw) e
 //   transferências do System Program;
 // - todo depósito é em nome da patrocinadora ou de um dos 27 bots, cujas chaves também só existem aqui;
 // - transferências só saem dos bots e só voltam para a patrocinadora;
@@ -46,6 +46,7 @@ const DISC = [
     'withdraw' => 'b712469c946da122',
     'lend' => '59224ba87a2fb92d',
     'repay' => 'ea674352d0eadba6',
+    'payout' => '958cc2ecaebd06ef',
 ];
 const MAX_PRINCIPAL = 100_000_000;   // 0,1 SOL por jogador
 const MAX_YIELD = 20_000_000;        // 0,02 SOL de yield simulado por liga (20 clubes × 0,1 SOL, 7% a.a., 38 dias)
@@ -154,6 +155,7 @@ for ($n = 0; $n < $nIx; $n++) {
         case 'withdraw':
             if (!$ours($acc[0])) fail(403, 'Saque fora da regra');
             break;
+        case 'payout': // a plataforma paga o jogador: o dinheiro vai sempre ao dono gravado na conta Player
         case 'lend':  // a liga (criada pela patrocinadora) empresta o principal à financeira
         case 'repay': // a financeira devolve principal + juros calculados pelo programa
             if ($acc[0] !== $sponsor) fail(403, "$name fora da regra");

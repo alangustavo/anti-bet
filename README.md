@@ -36,12 +36,12 @@ The sponsorship side grows into a **marketplace of leagues funded by investors**
 ## Try it in 2 minutes (judges)
 
 1. Open https://antibet.jornadio.com and tap **Demo**. You can switch to **EN** at the top.
-2. Tap **Kick-off**. The app pulls 90 days of real daily candles from CoinGecko for about 45 assets. It then plays a full 20-club, 38-round home-and-away season in about 15 seconds.
+2. Tap **Kick-off**. The app pulls 90 days of real daily candles from CoinGecko for about 45 assets. It then plays a full season in the official format, **28 clubs, 54 home-and-away rounds and the top-4 final knockout** (58 real days), in about 15 seconds.
 3. At the end, tap **Run on Solana**. Three real devnet transactions run, each linked to Solana Explorer:
-   - create a league vault and **every club deposits** (all 20 clubs of the demo league, bots included; the bots' keys live on the server);
+   - create a league vault and **every club deposits** (all 28 clubs, 27 of them bots whose keys live on the server);
    - the league **lends the whole principal to an on-chain lending reserve** (a simulated lending protocol) and gets it back **with interest computed by the program: 7% APY × 2/12 of a year**; then `settle` splits only that interest 40/22/13 to the real top 3, 20% to the World Cup vault and 5% to the protocol;
-   - `withdraw`, which gives everyone 100% of their principal back (bots return everything to the demo sponsor).
-   With your own wallet you sign only your deposit and your withdrawal; the demo sponsor pays for the vault and the bots, so your wallet ends with **+ prize − fees**.
+   - `payout`: **the platform pays everyone**, 100% of the principal + any prize, straight to each owner, with no signature from the player (bots return everything to the demo sponsor).
+   With your own wallet you sign **only your deposit**; the demo sponsor pays for the vault, the bots and the payouts, so your wallet just receives (**+ prize − one fee**).
 4. Then try the other screens:
    - **Squad**: build a 1-3-3-4 line-up, go long or short on each asset, pick a captain.
    - **Friendly**: a 15-minute live match driven by real-time prices, or a 2-minute replay of the real market.
@@ -67,7 +67,7 @@ No wallet is needed for the demo: a server-side demo sponsor pays the devnet fee
 | Away shield | Away from home, GK and DEF losses count at 50% |
 | Table | 3/1/0 points; tiebreak by wins, then by cumulative return |
 | Round | Closes at **00:00 UTC**, with CoinGecko's daily candle. Change your line-up any time (up to 3 transfers); whatever is saved at 00:00 UTC is blind-locked (hash commit) and plays that round |
-| Season | **28 clubs, 54 daily rounds**, then a **top-4 final knockout** (1st v 4th, 2nd v 3rd, final; 2-day ties on cumulative return, draws go to the better league record): 58 match days + settlement inside a 59–62-day lock window. The knockout decides the podium that shares the yield (3rd = the eliminated semi-finalist with the better record); the league table decides promotion (top 4) and relegation (bottom 5). (Demo Mode plays a compact 20-club, 38-round Serie D preview in 15 seconds.) |
+| Season | **28 clubs, 54 daily rounds**, then a **top-4 final knockout** (1st v 4th, 2nd v 3rd, final; 2-day ties on cumulative return, draws go to the better league record): 58 match days + settlement inside a 59–62-day lock window. The knockout decides the podium that shares the yield (3rd = the eliminated semi-finalist with the better record); the league table decides promotion (top 4) and relegation (bottom 5). Demo Mode plays this exact format. |
 
 **Divisions are savings tiers.** To play in Série C, B or A you need a minimum amount locked in the vault *and* a top-3 finish in the division below. Moving up a league means saving more, and that is the habit we want to build.
 
@@ -87,7 +87,7 @@ The CoinGecko API is the game engine. Every goal, table and prize comes from rea
 |---|---|
 | `/coins/markets` | The playable asset universe (top 100 + defensive assets), scouting cards (liquidity, risk profile), sparklines |
 | `/coins/markets?category=…` | The sector map (AI, DePIN, RWA, meme, L1, L2, DeFi, gaming, gold…) behind the sponsor dossier's "which crypto types this coach gets right" |
-| `/coins/{id}/ohlc` | 90 days of daily closes per asset. These drive every league round (38 rounds = 38 real days) |
+| `/coins/{id}/ohlc` | 90 days of daily closes per asset. These drive every league round (54 rounds + 4 knockout days = 58 real days) |
 | `/coins/{id}/market_chart` | 5-minute series for the Friendly replay, the Day Cup's three 8-hour windows and the Flash League's six hourly closes (00:00–06:00 UTC) |
 | `/simple/price` | The live ticker and price updates every 15 seconds in live Friendly matches |
 
@@ -106,6 +106,7 @@ Solana holds the money and enforces the zero-loss promise. The Anchor program `a
 | `init_reserve` / `lend` / `repay` | **Simulated lending protocol** (`LendingReserve` PDA): a league lends its whole principal; `repay` returns principal + interest computed on-chain (`apy_bps` = 700, `term_months` = 2). Interest comes only from the reserve's own capital; lent principal is ring-fenced, and after the league ends anyone can call `repay`, so principal can never get stuck. Tested with [`contracts/scripts/test-lending.mjs`](contracts/scripts/test-lending.mjs) |
 | `settle` | Splits **only the yield**: 40% / 22% / 13% to the top 3, 20% to `WorldCupVault`, 5% to the treasury |
 | `settle_sponsored` | Sponsored leagues (division 4): the sponsor's prize (paid in via `accrue_yield`) is split **70% to the podium** (35/21/14, or 28/21/14/7 with an optional 4th place passed as a remaining account), **10% to `WorldCupVault`** and **20% to the platform**. Regular `settle` refuses sponsored leagues. Tested end to end on devnet with [`contracts/scripts/test-sponsored.mjs`](contracts/scripts/test-sponsored.mjs) |
+| `payout` | **The platform pays the player**: principal + prize always go to the owner recorded in the `Player` account, never to the caller, so no player signature is needed. Unlocked after `settle` (or the grace period) |
 | `withdraw` | Returns 100% of the principal plus any prize. If a league is never settled, every player can withdraw their own principal 7 days after it ends |
 | `distribute_world_cup` | Pays the World Cup pot 50 / 30 / 20 |
 

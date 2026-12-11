@@ -313,3 +313,46 @@ pub fn handle_withdraw(ctx: Context<Withdraw>) -> Result<()> {
     msg!("withdraw: principal={} premio={}", principal, prize);
     Ok(())
 }
+
+// ---------------------------------------------------------------- payout
+
+/// A plataforma (ou qualquer pessoa) paga o jogador depois da liquidação: principal + prêmio vão
+/// sempre para o `owner` registrado na conta Player, nunca para quem chama. O jogador só recebe.
+#[derive(Accounts)]
+pub struct Payout<'info> {
+    #[account(mut)]
+    pub caller: Signer<'info>,
+    #[account(mut, seeds = [DIVISION_SEED, &division.league_id.to_le_bytes()], bump = division.bump)]
+    pub division: Account<'info, DivisionVault>,
+    /// CHECK: só recebe lamports; tem de ser o dono gravado na conta Player.
+    #[account(mut, address = player.owner @ VaultError::Unauthorized)]
+    pub owner: UncheckedAccount<'info>,
+    #[account(
+        mut,
+        close = owner,
+        seeds = [PLAYER_SEED, division.key().as_ref(), player.owner.as_ref()],
+        bump = player.bump
+    )]
+    pub player: Account<'info, Player>,
+}
+
+pub fn handle_payout(ctx: Context<Payout>) -> Result<()> {
+    let d = &ctx.accounts.division;
+    let now = Clock::get()?.unix_timestamp;
+    let unlocked = d.settled || now >= d.end_ts.saturating_add(WITHDRAW_GRACE_SECS);
+    require!(unlocked, VaultError::PrincipalLocked);
+
+    let principal = ctx.accounts.player.principal;
+    let prize = if d.settled { ctx.accounts.player.prize } else { 0 };
+    let amount = principal.checked_add(prize).ok_or(VaultError::Overflow)?;
+
+    ctx.accounts.division.sub_lamports(amount)?;
+    ctx.accounts.owner.add_lamports(amount)?;
+
+    let d = &mut ctx.accounts.division;
+    d.total_principal = d.total_principal.saturating_sub(principal);
+    d.player_count = d.player_count.saturating_sub(1);
+    d.withdrawn_count = d.withdrawn_count.saturating_add(1);
+    msg!("payout: dono={} principal={} premio={}", ctx.accounts.owner.key(), principal, prize);
+    Ok(())
+}

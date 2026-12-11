@@ -121,7 +121,7 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
         a: [
           'Real: os dados de mercado da CoinGecko, o motor de partidas, o login com carteira, o primeiro depósito (transação assinada por você no devnet) e a liquidação on-chain do Modo Demo (depósitos, divisão do rendimento e saque de 100%).',
           'Simulado: o credor (uma financeira on-chain no lugar de um protocolo real) e a escala do devnet (US$ 1 = 0,001 SOL). O programa já paga o prêmio patrocinado 70/20/10 on-chain (settle_sponsored, testado no devnet), mas as ligas patrocinadas e a Liga Relâmpago do app ainda mostram o prêmio sem liquidá-lo.',
-          `O Modo Demo é uma prévia compacta da Série D: 20 times e 38 rodadas com dias reais da CoinGecko, jogados em 15 segundos. A temporada oficial tem ${SEASON.clubs} times e ${SEASON.rounds} rodadas.`,
+          `O Modo Demo joga uma temporada no formato oficial (${SEASON.clubs} times, ${SEASON.rounds} rodadas e o mata-mata do G-4) com 58 dias reais da CoinGecko, em 15 segundos. Depois, os 28 clubes depositam na Solana, a liga empresta à financeira simulada e a plataforma paga todos: você só assina o seu depósito.`,
         ],
       },
     ],
@@ -221,7 +221,7 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
         a: [
           'Real: CoinGecko market data, the match engine, wallet sign-in, the first deposit (a transaction you sign on devnet) and the Demo’s on-chain settlement (deposits, yield split and 100% withdrawal).',
           'Simulated: the lender (an on-chain reserve standing in for a real protocol) and the devnet scale (US$1 = 0.001 SOL). The program already pays the 70/20/10 sponsored prize on-chain (settle_sponsored, tested on devnet), but the app’s sponsored leagues and Flash League still show the prize without settling it.',
-          `Demo Mode is a compact preview of Serie D: 20 clubs and 38 rounds of real CoinGecko days, played in 15 seconds. The official season has ${SEASON.clubs} clubs and ${SEASON.rounds} rounds.`,
+          `Demo Mode plays a season in the official format (${SEASON.clubs} clubs, ${SEASON.rounds} rounds and the top-4 knockout) on 58 real CoinGecko days, in 15 seconds. Then all 28 clubs deposit on Solana, the league lends to the simulated lending reserve and the platform pays everyone: you only sign your deposit.`,
         ],
       },
     ],

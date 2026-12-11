@@ -5,7 +5,7 @@ import type { Transaction, Keypair } from '@solana/web3.js';
 import { DIVISIONS, zoneOf, type SeasonRound } from '@engine';
 import { useGame } from '../lib/store';
 import { buildSeason, NotEnoughDays, type SeasonData } from '../lib/season';
-import { CLUB_COLORS, fmtPct, USER_CLUB } from '../lib/squad';
+import { CLUB_COLORS, CLUB_IDS, fmtPct, USER_CLUB } from '../lib/squad';
 import { useI18n } from '../lib/i18n';
 import { explorer, runSeasonSettlement, sendViaWallet, sol, sponsorPayer, type Payer, type SettlementResult, type SettlementStep } from '../lib/solana';
 import { CgCredit, CountUp, Scoreboard } from '../components/ui';
@@ -230,7 +230,7 @@ function LeagueTable({ rows }: { rows: SeasonRound['table'] }) {
           <span className="pts">{t.demo.tablePts}</span>
         </div>
         {rows.map((r, i) => {
-          const zone = zoneOf(i + 1);
+          const zone = zoneOf(i + 1, rows.length);
           return (
             <motion.div
               layout
@@ -285,29 +285,34 @@ function FinalReveal({ season }: { season: SeasonData }) {
   const table = season.rounds.at(-1)!.table;
   const rank = table.findIndex((r) => r.clubId === USER_CLUB) + 1;
   const me = table[rank - 1]!;
-  const zone = zoneOf(rank);
+  const zone = zoneOf(rank, table.length);
+  // O pódio (e o prêmio) sai do mata-mata do G-4; acesso e rebaixamento, da tabela.
+  const podium = season.playoff.podium.indexOf(USER_CLUB) + 1;
   useEffect(() => {
-    if (zone === 'promotion') {
+    if (podium || zone === 'promotion') {
       championship();
       crowd(1.2);
       haptic.goal();
     } else {
       ping(520);
     }
-  }, [zone]);
-  const title = rank === 1 ? t.demo.champion : zone === 'promotion' ? t.demo.promoted(rank) : zone === 'relegation' ? t.demo.relegated(rank) : t.demo.place(rank);
+  }, [zone, podium]);
+  const title =
+    podium === 1 ? t.demo.champion : podium === 2 ? t.demo.runnerUp : podium === 3 ? t.demo.third : zone === 'promotion' ? t.demo.promoted(rank) : zone === 'relegation' ? t.demo.relegated(rank) : t.demo.place(rank);
+  const gold = podium > 0 || zone === 'promotion';
   return (
     <>
       <motion.div
-        className={`card ${zone === 'promotion' ? 'gold-glow' : 'glow'} center`}
+        className={`card ${gold ? 'gold-glow' : 'glow'} center`}
         initial={{ scale: 0.7, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 220, damping: 14 }}
       >
         <motion.div style={{ fontSize: 64 }} animate={{ rotate: [0, -10, 10, 0], scale: [1, 1.1, 1] }} transition={{ duration: 1.2, repeat: 2 }}>
-          {rank === 1 ? '🏆' : zone === 'promotion' ? '🥇' : zone === 'relegation' ? '🛟' : '⚽'}
+          {podium === 1 ? '🏆' : podium === 2 ? '🥈' : podium === 3 ? '🥉' : zone === 'promotion' ? '🥇' : zone === 'relegation' ? '🛟' : '⚽'}
         </motion.div>
-        <h1 style={{ fontSize: 30 }} className={zone === 'promotion' ? 'gold' : ''}>{title}</h1>
+        <h1 style={{ fontSize: 30 }} className={gold ? 'gold' : ''}>{title}</h1>
+        {podium > 0 && <p className="small mono" style={{ margin: '4px 0 0' }}>{t.demo.leaguePos(rank)}</p>}
         <p className="muted small" style={{ margin: '6px 0 0' }}>
           {t.demo.finalLine(me.points, me.wins, me.draws, me.losses, fmtPct(me.returnSum))}
         </p>
@@ -319,8 +324,30 @@ function FinalReveal({ season }: { season: SeasonData }) {
               : t.demo.midText}
         </p>
       </motion.div>
-      <Settlement rank={rank} />
+      <PlayoffCard season={season} />
+      <Settlement rank={podium || 99} />
     </>
+  );
+}
+
+function PlayoffCard({ season }: { season: SeasonData }) {
+  const { t, club } = useI18n();
+  const { semis, final } = season.playoff;
+  const tie = (x: (typeof semis)[number]) => (
+    <div key={x.home + x.away} className="row between small" style={{ gap: 8 }}>
+      <span style={{ fontWeight: x.winner === x.home ? 800 : 400, color: x.home === USER_CLUB ? 'var(--ice)' : undefined }}>{club(x.home)}</span>
+      <span className="mono muted">{fmtPct(x.homeRet)} × {fmtPct(x.awayRet)}</span>
+      <span style={{ fontWeight: x.winner === x.away ? 800 : 400, color: x.away === USER_CLUB ? 'var(--ice)' : undefined, textAlign: 'right' }}>{club(x.away)}</span>
+    </div>
+  );
+  return (
+    <motion.div className="card playoff-card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+      <div className="eyebrow gold">🏆 {t.demo.playoffTitle}</div>
+      <div className="small muted mt8">{t.demo.semis}</div>
+      <div className="stack mt8" style={{ gap: 6 }}>{semis.map(tie)}</div>
+      <div className="small muted mt12">{t.demo.finalTie}</div>
+      <div className="mt8">{tie(final)}</div>
+    </motion.div>
   );
 }
 
@@ -357,11 +384,11 @@ function Settlement({ rank }: { rank: number }) {
     setSigs({});
     haptic.tap();
     try {
-      const r = await runSeasonSettlement(connection, payer, rank, (k, sig) => {
+      const r = await runSeasonSettlement(connection, payer, rank > 3 ? 0 : rank, (k, sig) => {
         setSigs((s) => ({ ...s, [k]: sig }));
         haptic.chain();
         ping(k === 'withdraw' ? 1320 : 980);
-      }, { sponsor });
+      }, { sponsor, clubs: CLUB_IDS.length });
       setResult(r);
       setState('done');
       championship();

@@ -4,7 +4,8 @@ import type { Asset } from './market';
 export const USER_CLUB = 'anti-bet-fc';
 
 /** Ids dos clubes; os nomes vêm do i18n (useI18n().club). */
-export const CLUB_IDS = [USER_CLUB, ...Array.from({ length: 19 }, (_, i) => `b${i + 1}`)];
+/** Liga oficial: 28 clubes (o do usuário + 27 bots). */
+export const CLUB_IDS = [USER_CLUB, ...Array.from({ length: 27 }, (_, i) => `b${i + 1}`)];
 
 /**
  * Técnicos de outras ligas da Série D (vitrine do patrocínio e convidados da Copa do Dia).

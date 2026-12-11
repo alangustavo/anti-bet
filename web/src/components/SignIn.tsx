@@ -52,9 +52,12 @@ export function SignInCard() {
             <span className="mono">{shortAddress(p.address)}</span> · {t.auth.signText}
           </p>
           {p.canSign ? (
-            <button className="btn primary block signin-sign" disabled={p.signing} onClick={() => (haptic.tap(), void p.signIn())}>
-              {p.signing ? t.auth.signing : t.auth.sign}
-            </button>
+            <>
+              <button className="btn primary block signin-sign" onClick={() => (haptic.tap(), void p.signIn())}>
+                {p.signing ? t.auth.signing : t.auth.sign}
+              </button>
+              {p.method === 'tx' && <p className="muted small mt8">{t.auth.txHint}</p>}
+            </>
           ) : (
             <p className="small" style={{ color: 'var(--red, #ff6b6b)' }}>{t.auth.noSign}</p>
           )}

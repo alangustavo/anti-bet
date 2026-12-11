@@ -1,11 +1,16 @@
 // Entrada com carteira Solana (estilo "Sign-In With Solana"): a pessoa assina uma mensagem
 // gratuita que prova que é dona da carteira. Nada vai para a rede; o perfil (papel escolhido)
 // fica guardado por carteira neste aparelho.
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useWallet } from '@solana/wallet-adapter-react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useConnection, useWallet } from '@solana/wallet-adapter-react';
+import { PublicKey, Transaction, TransactionInstruction } from '@solana/web3.js';
+import { Buffer } from 'buffer';
 import { ed25519 } from '@noble/curves/ed25519.js';
 
 export type Role = 'player' | 'investor';
+export type SignMethod = 'siws' | 'message' | 'tx';
+
+const MEMO = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
 
 interface Stored {
   role: Role | null;
@@ -23,6 +28,8 @@ interface Profile {
   error: string | null;
   /** A carteira consegue assinar mensagens? (algumas só assinam transações) */
   canSign: boolean;
+  /** Como o próximo toque vai pedir a assinatura. */
+  method: SignMethod | null;
   signIn: () => Promise<void>;
   setRole: (r: Role | null) => void;
   signOut: () => void;
@@ -49,13 +56,12 @@ export function signInMessage(address: string, nonce: string, issued: string): s
 const Ctx = createContext<Profile | null>(null);
 
 export function ProfileProvider({ children }: { children: ReactNode }) {
-  const { publicKey, signMessage, signIn: walletSignIn, disconnect, wallet } = useWallet();
+  const { publicKey, signMessage, signTransaction, signIn: walletSignIn, disconnect, wallet } = useWallet();
+  const { connection } = useConnection();
   const address = publicKey?.toBase58() ?? null;
   const [stored, setStored] = useState<Stored | null>(null);
   const [signing, setSigning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // SIWS nativo falhou nesta carteira: o próximo toque usa signMessage.
-  const [siwsFailed, setSiwsFailed] = useState(false);
 
   useEffect(() => {
     setError(null);
@@ -77,47 +83,92 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     [address],
   );
 
-  // Chamada direto no toque: carteiras mobile (Mobile Wallet Adapter) só abrem dentro do gesto.
-  // Prefere o Sign In With Solana nativo da carteira (solana:signIn, uma janela só); sem ele,
-  // assina a mesma mensagem com signMessage.
+  // Formas de provar a posse da carteira, na ordem de tentativa. No Android (Mobile Wallet
+  // Adapter) várias carteiras ignoram o SIWS e nem mostram o pedido de signMessage; lá a primeira
+  // opção é assinar (sem enviar) uma transação de memo, o mesmo fluxo que os depósitos já usam.
+  const isMwa = wallet?.adapter.name === 'Mobile Wallet Adapter';
+  const methods = useMemo<SignMethod[]>(() => {
+    const m: SignMethod[] = [];
+    if (isMwa && signTransaction) m.push('tx');
+    if (!isMwa && walletSignIn) m.push('siws');
+    if (signMessage) m.push('message');
+    if (!isMwa && signTransaction) m.push('tx');
+    return m;
+  }, [isMwa, walletSignIn, signMessage, signTransaction]);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => setAttempt(0), [address]);
+  const method: SignMethod | null = methods.length ? methods[attempt % methods.length] : null;
+
+  // Blockhash buscado antes do toque: a carteira mobile só abre se for chamada direto no gesto.
+  const blockhash = useRef<string | null>(null);
+  useEffect(() => {
+    if (!address || !methods.includes('tx')) return;
+    let live = true;
+    const load = () => connection.getLatestBlockhash('confirmed').then((b) => live && (blockhash.current = b.blockhash)).catch(() => {});
+    load();
+    const id = setInterval(load, 30_000);
+    return () => { live = false; clearInterval(id); };
+  }, [address, methods, connection]);
+
   const signIn = useCallback(async () => {
-    if (!publicKey || (!walletSignIn && !signMessage)) return;
+    if (!publicKey || !method) return;
+    // Tocar de novo com um pedido parado (carteira não mostrou nada) passa para a próxima forma.
+    if (signing) {
+      setAttempt((a) => a + 1);
+      setSigning(false);
+      setError('retry');
+      return;
+    }
     const nonce = crypto.getRandomValues(new Uint32Array(2)).join('');
     const issued = new Date().toISOString();
-    // No Android (Mobile Wallet Adapter) várias carteiras não devolvem o resultado do SIWS:
-    // lá vai direto para signMessage.
-    const useSiws = !!walletSignIn && !siwsFailed && wallet?.adapter.name !== 'Mobile Wallet Adapter';
-    const pending = useSiws
-      ? walletSignIn!({
-          domain: location.host,
-          address: publicKey.toBase58(),
-          statement: 'Sign in to Anti-Bet. This only proves you own this wallet: it is free and sends no transaction.',
-          uri: location.origin,
-          version: '1',
-          chainId: 'solana:devnet',
-          nonce,
-          issuedAt: issued,
-        }).then((out) => ({ bytes: out.signedMessage, sig: out.signature, key: out.account.publicKey as Uint8Array }))
-      : (() => {
-          const bytes = new TextEncoder().encode(signInMessage(publicKey.toBase58(), nonce, issued));
-          return signMessage!(bytes).then((sig) => ({ bytes, sig, key: publicKey.toBytes() }));
-        })();
+    const text = signInMessage(publicKey.toBase58(), nonce, issued);
+    let pending: Promise<{ bytes: Uint8Array; sig: Uint8Array; key: Uint8Array }>;
+    if (method === 'siws') {
+      pending = walletSignIn!({
+        domain: location.host,
+        address: publicKey.toBase58(),
+        statement: 'Sign in to Anti-Bet. This only proves you own this wallet: it is free and sends no transaction.',
+        uri: location.origin,
+        version: '1',
+        chainId: 'solana:devnet',
+        nonce,
+        issuedAt: issued,
+      }).then((out) => ({ bytes: out.signedMessage, sig: out.signature, key: out.account.publicKey as Uint8Array }));
+    } else if (method === 'message') {
+      const bytes = new TextEncoder().encode(text);
+      pending = signMessage!(bytes).then((sig) => ({ bytes, sig, key: publicKey.toBytes() }));
+    } else {
+      if (!blockhash.current) {
+        setError('retry');
+        return;
+      }
+      const tx = new Transaction({ feePayer: publicKey, recentBlockhash: blockhash.current }).add(
+        new TransactionInstruction({ programId: MEMO, keys: [{ pubkey: publicKey, isSigner: true, isWritable: false }], data: Buffer.from(text, 'utf8') }),
+      );
+      // Só assinada, nunca enviada: nenhuma taxa é cobrada.
+      pending = signTransaction!(tx).then((signed) => {
+        const sig = signed.signatures.find((s) => s.publicKey.equals(publicKey))?.signature;
+        if (!sig) throw new Error('no signature returned');
+        return { bytes: signed.serializeMessage(), sig, key: publicKey.toBytes() };
+      });
+    }
     setSigning(true);
     setError(null);
     try {
       const { bytes, sig, key } = await pending;
       // Confere a assinatura com a chave pública antes de aceitar o login.
       if (!ed25519.verify(sig, bytes, key)) throw new Error('invalid signature');
-      persist({ role: stored?.role ?? null, signedAt: issued, message: new TextDecoder().decode(bytes), signature: b64(sig) });
+      persist({ role: stored?.role ?? null, signedAt: issued, message: text, signature: b64(sig) });
+      setError(null);
     } catch (e) {
-      if (useSiws && signMessage) {
-        setSiwsFailed(true);
+      if (methods.length > 1) {
+        setAttempt((a) => a + 1);
         setError('retry');
       } else setError(e instanceof Error ? e.message : String(e));
     } finally {
       setSigning(false);
     }
-  }, [publicKey, signMessage, walletSignIn, wallet, siwsFailed, persist, stored]);
+  }, [publicKey, method, methods, signing, walletSignIn, signMessage, signTransaction, persist, stored]);
 
   const setRole = useCallback((role: Role | null) => stored && persist({ ...stored, role }), [stored, persist]);
   const signOut = useCallback(() => {
@@ -126,8 +177,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, [persist, disconnect]);
 
   const value = useMemo<Profile>(
-    () => ({ address, signedIn: !!address && !!stored, role: stored?.role ?? null, signing, error, canSign: !!signMessage || !!walletSignIn, signIn, setRole, signOut }),
-    [address, stored, signing, error, signMessage, walletSignIn, signIn, setRole, signOut],
+    () => ({ address, signedIn: !!address && !!stored, role: stored?.role ?? null, signing, error, canSign: !!method, method, signIn, setRole, signOut }),
+    [address, stored, signing, error, method, signIn, setRole, signOut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

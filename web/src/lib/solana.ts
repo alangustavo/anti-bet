@@ -175,7 +175,13 @@ export async function runSeasonSettlement(
   payer: Payer,
   userRank: number,
   onStep: (step: SettlementStep['key'], sig: string) => void,
-  opts: { principalSol?: number; clubs?: number; sponsor?: Payer | null } = {},
+  opts: {
+    principalSol?: number;
+    clubs?: number;
+    sponsor?: Payer | null;
+    /** Antes da assinatura do usuário: resolve no toque dele (a carteira mobile só abre a partir de um gesto). */
+    userTurn?: () => Promise<void>;
+  } = {},
 ): Promise<SettlementResult> {
   const house = !payer.bots && opts.sponsor?.bots ? opts.sponsor : payer;
   const split = house !== payer;
@@ -206,7 +212,13 @@ export async function runSeasonSettlement(
     if (!split && i === batches.length - 1) tx.add(userDeposit);
     s1 = await house.send(conn, tx, []);
   }
-  if (split) s1 = await payer.send(conn, new Transaction().add(userDeposit), []);
+  if (split) {
+    // A carteira simula a transação pelo RPC dela: espera o cofre recém-criado ficar finalizado
+    // para ela enxergá-lo (antes disso o Phantom fica carregando para sempre).
+    for (let i = 0; i < 30 && !(await conn.getAccountInfo(division, 'finalized')); i++) await new Promise((r) => setTimeout(r, 1500));
+    if (opts.userTurn) await opts.userTurn();
+    s1 = await payer.send(conn, new Transaction().add(userDeposit), []);
+  }
   onStep('deposit', s1);
 
   // 2. Empréstimo à financeira; 3. devolução com juros + settle, na mesma transação.

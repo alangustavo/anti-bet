@@ -371,6 +371,8 @@ function Settlement({ rank }: { rank: number }) {
   const [sigs, setSigs] = useState<Partial<Record<SettlementStep['key'], string>>>({});
   const [result, setResult] = useState<SettlementResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // Vez do usuário: a plataforma já montou o cofre; a carteira abre no toque dele.
+  const [userTurn, setUserTurn] = useState<(() => void) | null>(null);
 
   const steps: { key: SettlementStep['key']; label: string }[] = [
     { key: 'deposit', label: t.demo.stepDeposit },
@@ -389,13 +391,19 @@ function Settlement({ rank }: { rank: number }) {
         setSigs((s) => ({ ...s, [k]: sig }));
         haptic.chain();
         ping(k === 'withdraw' ? 1320 : 980);
-      }, { sponsor, clubs: CLUB_IDS.length });
+      }, {
+        sponsor,
+        clubs: CLUB_IDS.length,
+        userTurn: walletPayer ? () => new Promise<void>((resolve) => setUserTurn(() => resolve)) : undefined,
+      });
       setResult(r);
       setState('done');
       championship();
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
       setState('error');
+    } finally {
+      setUserTurn(null);
     }
   };
 
@@ -434,7 +442,19 @@ function Settlement({ rank }: { rank: number }) {
 
       {err && <div className="tip mt12" style={{ borderColor: 'var(--red)', color: '#ffd0d8', background: 'rgba(255,90,118,.08)' }}>⚠️ {err}</div>}
 
-      {state !== 'done' && (
+      {userTurn ? (
+        <button
+          className="btn primary block mt16"
+          onClick={() => {
+            haptic.tap();
+            const go = userTurn;
+            setUserTurn(null);
+            go();
+          }}
+        >
+          {t.demo.signYours}
+        </button>
+      ) : state !== 'done' && (
         <button className="btn primary block mt16" onClick={run} disabled={!payer || running}>
           {running ? t.demo.running : state === 'error' ? t.demo.retry : t.demo.run}
         </button>

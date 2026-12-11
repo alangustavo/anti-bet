@@ -491,7 +491,7 @@ export async function myEntryDeposits(conn: Connection, owner: PublicKey): Promi
   return out;
 }
 
-/** Transação do primeiro depósito: a própria carteira paga e fica como dona do principal. */
+/** Transação do depósito: a própria carteira paga e fica como dona do principal. */
 export function entryDepositTx(owner: PublicKey, usd: number): Transaction {
   const tier = ENTRY_TIERS.find((t) => t.usd === usd);
   if (!tier) throw new Error(`no entry vault for $${usd}`);

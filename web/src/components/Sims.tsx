@@ -1,6 +1,6 @@
-// Simulações da Home: o primeiro depósito no cofre e o investidor criando uma liga patrocinada.
+// Simulações da Home: o depósito no cofre e o investidor criando uma liga patrocinada.
 // Sem login, nada assina transação: o estado fica no localStorage. Com a carteira conectada e
-// assinada, o primeiro depósito vira uma transação real no devnet (cofres de entrada da Temporada 1).
+// assinada, o depósito vira uma transação real no devnet (cofres de entrada da Temporada 1).
 import { WalletBalance } from './Balance';
 import { motion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
@@ -29,7 +29,7 @@ const load = <T,>(k: string, d: T): T => {
 };
 const save = (k: string, v: unknown) => localStorage.setItem(k, JSON.stringify(v));
 
-/* ───────────────────────── Primeiro depósito ───────────────────────── */
+/* ───────────────────────── Depósito ───────────────────────────────── */
 
 const DEP_KEY = 'antibet:sim:deposit:v1';
 const AMOUNTS = [10, 25, 50, 100, 200, 500, 1000, 2500];

@@ -31,7 +31,7 @@ Football bettors spend hours studying odds, form and line-ups. For a few, that s
 
 ### Sponsored leagues
 
-The sponsorship side grows into a **marketplace of leagues funded by investors**. A sponsor creates a league, picks its coins, sets how long it runs (a week, a month, a full season) and invites the coaches, choosing from invitations and applications. Leagues can be **general** or follow a **narrative**: tokenized stocks (RWA), AI, DePIN, memecoins. The format is a **return ranking**, not matches: each coach builds a portfolio from the league's coins and the highest cumulative return wins (tiebreak: smallest drawdown), which is exactly what an investor wants to know. A **Flash League** runs from 00:00 to 06:00 UTC in six one-hour rounds. The sponsor's prize is split **70% to the podium (top 3 or 4), 20% to the platform and 10% to the World Cup vault**. For example, a *Tokenized Stocks League* for one month with a **US$ 1,000 prize**. Anyone with savings in the Anti-Bet vault can apply, and their principal stays protected. Sponsors get what they pay for: a live view of who reads their sector best. The app already lets you **simulate both sides**: a player's first deposit (what it unlocks) and an investor creating a league, with live CoinGecko data for the chosen coins and real last-season numbers for the applicants.
+The sponsorship side grows into a **marketplace of leagues funded by investors**. A sponsor creates a league, picks its coins, sets how long it runs (a week, a month, a full season) and invites the coaches, choosing from invitations and applications. Leagues can be **general** or follow a **narrative**: tokenized stocks (RWA), AI, DePIN, memecoins. The format is a **return ranking**, not matches: each coach builds a portfolio from the league's coins and the highest cumulative return wins (tiebreak: smallest drawdown), which is exactly what an investor wants to know. A **Flash League** runs from 00:00 to 06:00 UTC in six one-hour rounds. The sponsor's prize is split **70% to the podium (top 3 or 4), 20% to the platform and 10% to the World Cup vault**. For example, a *Tokenized Stocks League* for one month with a **US$ 1,000 prize**. Anyone with savings in the Anti-Bet vault can apply, and their principal stays protected. Sponsors get what they pay for: a live view of who reads their sector best. The app already lets you **simulate both sides**: a player's deposit (what it unlocks) and an investor creating a league, with live CoinGecko data for the chosen coins and real last-season numbers for the applicants.
 
 ## Try it in 2 minutes (judges)
 
@@ -66,7 +66,7 @@ No wallet is needed for the demo: a server-side demo sponsor pays the devnet fee
 | Counter-attack | When both teams fall, every 0.5% of loss avoided scores a goal |
 | Away shield | Away from home, GK and DEF losses count at 50% |
 | Table | 3/1/0 points; tiebreak by wins, then by cumulative return |
-| Round | Closes at **00:00 UTC**, with CoinGecko's daily candle. Change your line-up any time (up to 3 transfers); whatever is saved at 00:00 UTC is blind-locked (hash commit) and plays that round |
+| Round | Closes at **00:00 UTC**, with CoinGecko's daily candle. Change your line-up any time (up to 3 transfers); whatever is saved at 00:00 UTC is locked and plays that round. In this MVP the lock is client-side; the engine already builds a salted SHA-256 commit of the line-up (`commitLineup`), and publishing that commit on-chain is on the roadmap |
 | Season | **28 clubs, 54 daily rounds**, then a **top-4 final knockout** (1st v 4th, 2nd v 3rd, final; 2-day ties on cumulative return, draws go to the better league record): 58 match days + settlement inside a 59–62-day lock window. The knockout decides the podium that shares the yield (3rd = the eliminated semi-finalist with the better record); the league table decides promotion (top 4) and relegation (bottom 5). Demo Mode plays this exact format. |
 
 **Divisions are savings tiers.** To play in Série C, B or A you need a minimum amount locked in the vault *and* a top-3 finish in the division below. Moving up a league means saving more, and that is the habit we want to build.
@@ -85,8 +85,8 @@ The CoinGecko API is the game engine. Every goal, table and prize comes from rea
 
 | Endpoint | Used for |
 |---|---|
-| `/coins/markets` | The playable asset universe (top 100 + defensive assets), scouting cards (liquidity, risk profile), sparklines |
-| `/coins/markets?category=…` | The sector map (AI, DePIN, RWA, meme, L1, L2, DeFi, gaming, gold…) behind the sponsor dossier's "which crypto types this coach gets right" |
+| `/coins/markets` | The main league's asset universe (top 100 by market cap + defensive assets), scouting cards (liquidity, risk profile), sparklines |
+| `/coins/markets?category=…` | **The long tail.** Narrative leagues (tokenized stocks, AI, DePIN, memecoins, gaming…) take their coins straight from the category, past the top 100, so a sponsor can run a league on assets the main table never sees. The same lists build the sector map behind the sponsor dossier's "which crypto types this coach gets right" |
 | `/coins/{id}/ohlc` | 90 days of daily closes per asset. These drive every league round (54 rounds + 4 knockout days = 58 real days) |
 | `/coins/{id}/market_chart` | 5-minute series for the Friendly replay, the Day Cup's three 8-hour windows and the Flash League's six hourly closes (00:00–06:00 UTC) |
 | `/simple/price` | The live ticker and price updates every 15 seconds in live Friendly matches |
@@ -95,7 +95,7 @@ Each screen that shows market data carries a "Data provided by CoinGecko" link n
 
 ## How Solana is used
 
-Solana holds the money and enforces the zero-loss promise. The Anchor program `antibet_vault` ([contracts/](contracts/)) keeps each player's principal in a league vault PDA. The program, not the app, guarantees that principal always comes back.
+Solana holds the money and enforces the zero-loss promise. The Anchor program `antibet_vault` ([contracts/](contracts/)) keeps each player's principal in a league vault PDA. The program, not the app, guarantees that principal always comes back. Principal and prize never mix: `settle` only splits what the vault holds **above** the recorded `total_principal`, so no rule of the game can pay a prize out of anyone's deposit, and there is no slashing.
 
 | Instruction | What it does |
 |---|---|
@@ -187,9 +187,10 @@ This is a hackathon MVP on **devnet**. The principal is in devnet SOL and the le
 Next steps:
 - **USDC vaults** (SPL token), so savings are in dollars, with real yield from lending or liquid staking.
 - Persistent leagues with real players running the 28-club / 54-round season, the World Cup ranking and the calendar on-chain.
-- Solana Mobile Wallet Adapter for Seeker, and Blinks for friendly invites.
+- Blinks for friendly invites, and a Seeker build (the Mobile Wallet Adapter already works on Android).
 - On-chain sponsorship contracts.
-- Wire the app's sponsored leagues and Flash League to `settle_sponsored` (the program already pays 70/20/10 on devnet; the app still shows the prize without settling it).
+- Wire the app's sponsored leagues and Flash League to `settle_sponsored`. The program already pays 70/20/10 on devnet (tested end to end with `contracts/scripts/test-sponsored.mjs`); in the app those two screens still show the prize as a simulation, and the on-chain settlement you can run from the app today is the Demo season.
+- Publish the line-up commit on-chain at each 00:00 UTC lock.
 
 ## License
 

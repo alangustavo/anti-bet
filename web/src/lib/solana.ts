@@ -287,9 +287,23 @@ export async function sendViaWallet(conn: Connection, send: WalletSend, feePayer
   if (extra.length) vtx.sign(extra);
   // Android: sessão MWA própria (o Phantom recusa a reautorização do adaptador padrão).
   const sig = viaMwa ? await mwaSignAndSend(feePayer, vtx, conn) : await send(vtx, conn, { preflightCommitment: 'confirmed' });
-  const res = await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
-  if (res.value.err) throw new Error(`transaction failed: ${JSON.stringify(res.value.err)}`);
+  await pollConfirmed(conn, sig, lastValidBlockHeight);
   return sig;
+}
+
+/**
+ * Confirmação por consulta, sem websocket: ao voltar da carteira no celular o Chrome derruba a
+ * assinatura de eventos do RPC, e o confirmTransaction demorava ~35 s para perceber a confirmação.
+ */
+async function pollConfirmed(conn: Connection, sig: string, lastValidBlockHeight: number): Promise<void> {
+  for (let i = 0; ; i++) {
+    const { value } = await conn.getSignatureStatuses([sig]);
+    const st = value[0];
+    if (st?.err) throw new Error(`transaction failed: ${JSON.stringify(st.err)}`);
+    if (st && (st.confirmationStatus === 'confirmed' || st.confirmationStatus === 'finalized')) return;
+    if (i % 5 === 4 && (await conn.getBlockHeight('confirmed')) > lastValidBlockHeight) throw new Error('transaction expired before confirmation');
+    await new Promise((r) => setTimeout(r, 800));
+  }
 }
 
 /* ───────────── Temporada 1: cofres de entrada (Série D), um por faixa de depósito ───────────── */

@@ -1,6 +1,7 @@
 // Entrada com carteira Solana (estilo "Sign-In With Solana"): a pessoa assina uma mensagem
 // gratuita que prova que é dona da carteira. Nada vai para a rede; o perfil (papel escolhido)
 // fica guardado por carteira neste aparelho.
+import { AUTH_EXPIRED } from './league';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey, TransactionInstruction, TransactionMessage, VersionedTransaction } from '@solana/web3.js';
@@ -211,16 +212,28 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   const setRole = useCallback((role: Role | null) => stored && persist({ ...stored, role }), [stored, persist]);
   const setTeam = useCallback((team: string) => stored && persist({ ...stored, team }), [stored, persist]);
   const auth = useMemo<WalletAuth | null>(
-    () => (address && stored ? { address, signature: stored.signature, signed: stored.signed ?? b64(new TextEncoder().encode(stored.message)) } : null),
+    () => (address && stored?.signed ? { address, signature: stored.signature, signed: stored.signed } : null),
     [address, stored],
   );
+  // Login salvo por versão antiga (sem os bytes assinados) ou recusado pelo servidor: pede para
+  // assinar de novo, mantendo nome do time e papel.
+  useEffect(() => {
+    const expire = () => setStored((s) => {
+      if (!s?.signed || !address) return s;
+      const next = { ...s, signed: undefined };
+      localStorage.setItem(key(address), JSON.stringify(next));
+      return next;
+    });
+    window.addEventListener(AUTH_EXPIRED, expire);
+    return () => window.removeEventListener(AUTH_EXPIRED, expire);
+  }, [address]);
   const signOut = useCallback(() => {
     persist(null);
     void disconnect();
   }, [persist, disconnect]);
 
   const value = useMemo<Profile>(
-    () => ({ address, signedIn: !!address && !!stored, role: stored?.role ?? null, signing, error, canSign: !!method, method, log, signIn, setRole, signOut, team: stored?.team ?? null, setTeam, auth }),
+    () => ({ address, signedIn: !!address && !!stored?.signed, role: stored?.role ?? null, signing, error, canSign: !!method, method, log, signIn, setRole, signOut, team: stored?.team ?? null, setTeam, auth }),
     [address, stored, signing, error, method, log, signIn, setRole, signOut, setTeam, auth],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

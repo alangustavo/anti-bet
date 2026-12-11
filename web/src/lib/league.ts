@@ -42,6 +42,9 @@ export interface LeagueState {
   last: SharedLeague | null;
 }
 
+/** Evento disparado quando o servidor recusa o login salvo: o app pede nova assinatura. */
+export const AUTH_EXPIRED = 'antibet:auth-expired';
+
 async function call<T>(op: string, auth: WalletAuth, body: Record<string, unknown> = {}): Promise<T> {
   const res = await fetch(`${API}/league.php`, {
     method: 'POST',
@@ -49,6 +52,10 @@ async function call<T>(op: string, auth: WalletAuth, body: Record<string, unknow
     body: JSON.stringify({ op, auth, ...body }),
   });
   const json = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (res.status === 401) {
+    window.dispatchEvent(new Event(AUTH_EXPIRED));
+    throw new Error('Seu login expirou. Assine de novo para continuar.');
+  }
   if (!res.ok) throw new Error(json.error ?? `league ${op}: ${res.status}`);
   return json;
 }

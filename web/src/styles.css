@@ -1819,3 +1819,4 @@ input[type='range'] {
 .flash-row.me { outline: 1px solid rgba(200, 255, 61, 0.5); }
 .flash-row.ghost { opacity: 0.7; border: 1px dashed rgba(255, 255, 255, 0.2); }
 .flash-coin { cursor: pointer; }
+.signin-connect .wallet-adapter-button { width: 100%; justify-content: center; border-radius: 16px; background: var(--lime, #c8ff3d); color: #0b1a10; font-weight: 750; }

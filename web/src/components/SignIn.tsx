@@ -1,6 +1,6 @@
 // Cartão de entrada da Home: conectar carteira → assinar mensagem (grátis) → escolher papel.
 import { motion } from 'motion/react';
-import { useWalletModal } from '@solana/wallet-adapter-react-ui';
+import { WalletMultiButton } from '@solana/wallet-adapter-react-ui';
 import { useGame } from '../lib/store';
 import { useI18n } from '../lib/i18n';
 import { shortAddress, useProfile, type Role } from '../lib/profile';
@@ -10,7 +10,6 @@ import { rise } from './ui';
 export function SignInCard() {
   const { t } = useI18n();
   const { go } = useGame();
-  const { setVisible } = useWalletModal();
   const p = useProfile();
 
   const choose = (r: Role) => {
@@ -40,7 +39,10 @@ export function SignInCard() {
         <>
           <h3 className="mt8">{t.auth.title}</h3>
           <p className="muted small" style={{ margin: '4px 0 12px' }}>{t.auth.text}</p>
-          <button className="btn primary block" onClick={() => (haptic.tap(), setVisible(true))}>{t.auth.connect}</button>
+          {/* O mesmo botão do topo: conecta direto no toque (exigência das carteiras mobile). */}
+          <div className="signin-connect">
+            <WalletMultiButton>{t.auth.connect}</WalletMultiButton>
+          </div>
         </>
       )}
       {p.address && !p.signedIn && (
@@ -50,7 +52,7 @@ export function SignInCard() {
             <span className="mono">{shortAddress(p.address)}</span> · {t.auth.signText}
           </p>
           {p.canSign ? (
-            <button className="btn primary block signin-sign" disabled={p.signing} onClick={() => void p.signIn()}>
+            <button className="btn primary block signin-sign" disabled={p.signing} onClick={() => (haptic.tap(), void p.signIn())}>
               {p.signing ? t.auth.signing : t.auth.sign}
             </button>
           ) : (

@@ -49,7 +49,7 @@ export function signInMessage(address: string, nonce: string, issued: string): s
 const Ctx = createContext<Profile | null>(null);
 
 export function ProfileProvider({ children }: { children: ReactNode }) {
-  const { publicKey, signMessage, disconnect } = useWallet();
+  const { publicKey, signMessage, signIn: walletSignIn, disconnect } = useWallet();
   const address = publicKey?.toBase58() ?? null;
   const [stored, setStored] = useState<Stored | null>(null);
   const [signing, setSigning] = useState(false);
@@ -75,25 +75,41 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     [address],
   );
 
+  // Chamada direto no toque: carteiras mobile (Mobile Wallet Adapter) só abrem dentro do gesto.
+  // Prefere o Sign In With Solana nativo da carteira (solana:signIn, uma janela só); sem ele,
+  // assina a mesma mensagem com signMessage.
   const signIn = useCallback(async () => {
-    if (!publicKey || !signMessage) return;
+    if (!publicKey || (!walletSignIn && !signMessage)) return;
+    const nonce = crypto.getRandomValues(new Uint32Array(2)).join('');
+    const issued = new Date().toISOString();
+    const pending = walletSignIn
+      ? walletSignIn({
+          domain: location.host,
+          address: publicKey.toBase58(),
+          statement: 'Sign in to Anti-Bet. This only proves you own this wallet: it is free and sends no transaction.',
+          uri: location.origin,
+          version: '1',
+          chainId: 'solana:devnet',
+          nonce,
+          issuedAt: issued,
+        }).then((out) => ({ bytes: out.signedMessage, sig: out.signature, key: out.account.publicKey as Uint8Array }))
+      : (() => {
+          const bytes = new TextEncoder().encode(signInMessage(publicKey.toBase58(), nonce, issued));
+          return signMessage!(bytes).then((sig) => ({ bytes, sig, key: publicKey.toBytes() }));
+        })();
     setSigning(true);
     setError(null);
     try {
-      const nonce = crypto.getRandomValues(new Uint32Array(2)).join('');
-      const issued = new Date().toISOString();
-      const message = signInMessage(publicKey.toBase58(), nonce, issued);
-      const bytes = new TextEncoder().encode(message);
-      const sig = await signMessage(bytes);
+      const { bytes, sig, key } = await pending;
       // Confere a assinatura com a chave pública antes de aceitar o login.
-      if (!ed25519.verify(sig, bytes, publicKey.toBytes())) throw new Error('invalid signature');
-      persist({ role: stored?.role ?? null, signedAt: issued, message, signature: b64(sig) });
+      if (!ed25519.verify(sig, bytes, key)) throw new Error('invalid signature');
+      persist({ role: stored?.role ?? null, signedAt: issued, message: new TextDecoder().decode(bytes), signature: b64(sig) });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setSigning(false);
     }
-  }, [publicKey, signMessage, persist, stored]);
+  }, [publicKey, signMessage, walletSignIn, persist, stored]);
 
   const setRole = useCallback((role: Role | null) => stored && persist({ ...stored, role }), [stored, persist]);
   const signOut = useCallback(() => {
@@ -102,8 +118,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   }, [persist, disconnect]);
 
   const value = useMemo<Profile>(
-    () => ({ address, signedIn: !!address && !!stored, role: stored?.role ?? null, signing, error, canSign: !!signMessage, signIn, setRole, signOut }),
-    [address, stored, signing, error, signMessage, signIn, setRole, signOut],
+    () => ({ address, signedIn: !!address && !!stored, role: stored?.role ?? null, signing, error, canSign: !!signMessage || !!walletSignIn, signIn, setRole, signOut }),
+    [address, stored, signing, error, signMessage, walletSignIn, signIn, setRole, signOut],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

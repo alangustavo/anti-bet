@@ -58,7 +58,7 @@ export function SignInCard() {
           ) : (
             <p className="small" style={{ color: 'var(--red, #ff6b6b)' }}>{t.auth.noSign}</p>
           )}
-          {p.error && <p className="small mt8" style={{ color: 'var(--red, #ff6b6b)' }}>{p.error}</p>}
+          {p.error && <p className="small mt8" style={{ color: 'var(--red, #ff6b6b)' }}>{p.error === 'retry' ? t.auth.retrySign : p.error}</p>}
         </>
       )}
       {p.signedIn && !p.role && (

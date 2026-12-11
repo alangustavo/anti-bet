@@ -49,11 +49,13 @@ export function signInMessage(address: string, nonce: string, issued: string): s
 const Ctx = createContext<Profile | null>(null);
 
 export function ProfileProvider({ children }: { children: ReactNode }) {
-  const { publicKey, signMessage, signIn: walletSignIn, disconnect } = useWallet();
+  const { publicKey, signMessage, signIn: walletSignIn, disconnect, wallet } = useWallet();
   const address = publicKey?.toBase58() ?? null;
   const [stored, setStored] = useState<Stored | null>(null);
   const [signing, setSigning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // SIWS nativo falhou nesta carteira: o próximo toque usa signMessage.
+  const [siwsFailed, setSiwsFailed] = useState(false);
 
   useEffect(() => {
     setError(null);
@@ -82,8 +84,11 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     if (!publicKey || (!walletSignIn && !signMessage)) return;
     const nonce = crypto.getRandomValues(new Uint32Array(2)).join('');
     const issued = new Date().toISOString();
-    const pending = walletSignIn
-      ? walletSignIn({
+    // No Android (Mobile Wallet Adapter) várias carteiras não devolvem o resultado do SIWS:
+    // lá vai direto para signMessage.
+    const useSiws = !!walletSignIn && !siwsFailed && wallet?.adapter.name !== 'Mobile Wallet Adapter';
+    const pending = useSiws
+      ? walletSignIn!({
           domain: location.host,
           address: publicKey.toBase58(),
           statement: 'Sign in to Anti-Bet. This only proves you own this wallet: it is free and sends no transaction.',
@@ -105,11 +110,14 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       if (!ed25519.verify(sig, bytes, key)) throw new Error('invalid signature');
       persist({ role: stored?.role ?? null, signedAt: issued, message: new TextDecoder().decode(bytes), signature: b64(sig) });
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (useSiws && signMessage) {
+        setSiwsFailed(true);
+        setError('retry');
+      } else setError(e instanceof Error ? e.message : String(e));
     } finally {
       setSigning(false);
     }
-  }, [publicKey, signMessage, walletSignIn, persist, stored]);
+  }, [publicKey, signMessage, walletSignIn, wallet, siwsFailed, persist, stored]);
 
   const setRole = useCallback((role: Role | null) => stored && persist({ ...stored, role }), [stored, persist]);
   const signOut = useCallback(() => {

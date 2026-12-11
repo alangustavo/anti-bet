@@ -1825,3 +1825,5 @@ input[type='range'] {
 .sheet .sheet-cta { position: sticky; bottom: 0; z-index: 2; margin: 0 -18px; padding: 12px 18px 4px; background: linear-gradient(180deg, rgba(8, 22, 17, 0) 0, #081611 18px); }
 .team-input { width: 100%; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(200, 255, 61, 0.35); background: rgba(0, 0, 0, 0.3); color: inherit; font: inherit; font-size: 16px; font-weight: 650; }
 .team-input:focus { outline: none; border-color: var(--lime, #c8ff3d); }
+
+.nav button.locked { opacity: 0.45; }

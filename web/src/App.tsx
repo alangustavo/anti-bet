@@ -5,7 +5,7 @@ import { WalletModalProvider, WalletMultiButton } from '@solana/wallet-adapter-r
 import { GameProvider, useGame, type Tab } from './lib/store';
 import { RPC } from './lib/solana';
 import { LeagueSync } from './components/LeagueSync';
-import { ProfileProvider } from './lib/profile';
+import { ProfileProvider, useProfile } from './lib/profile';
 import { haptic, sound } from './lib/fx';
 import Home from './screens/Home';
 import Squad from './screens/Squad';
@@ -24,11 +24,25 @@ const TABS: { id: Tab; ico: string }[] = [
   { id: 'sponsor', ico: '🤝' },
 ];
 
+const OPEN_TABS: Tab[] = ['home', 'faq'];
+
 function Shell() {
-  const { tab, go, toast } = useGame();
+  const { tab, go, toast, notify } = useGame();
   const { t, lang, setLang } = useI18n();
+  const profile = useProfile();
   const [muted, setMuted] = useState(sound.muted);
-  const Screen = { home: Home, squad: Squad, demo: Demo, friendly: Friendly, sponsor: Sponsor, faq: Faq }[tab];
+  // Sem login com a carteira só o Início (onde fica o login) e o FAQ ficam abertos.
+  const locked = (id: Tab) => !profile.signedIn && !OPEN_TABS.includes(id);
+  const open = (id: Tab) => {
+    haptic.tap();
+    if (locked(id)) {
+      notify(t.common.needLogin);
+      go('home');
+      return;
+    }
+    go(id);
+  };
+  const Screen = locked(tab) ? Home : { home: Home, squad: Squad, demo: Demo, friendly: Friendly, sponsor: Sponsor, faq: Faq }[tab];
   return (
     <>
       <div className="stadium">
@@ -90,9 +104,9 @@ function Shell() {
 
       <nav className="nav">
         {TABS.map((it) => (
-          <button key={it.id} className={tab === it.id ? 'on' : ''} onClick={() => (haptic.tap(), go(it.id))}>
+          <button key={it.id} className={`${tab === it.id ? 'on' : ''}${locked(it.id) ? ' locked' : ''}`} aria-disabled={locked(it.id)} onClick={() => open(it.id)}>
             {tab === it.id && <motion.span layoutId="pill" className="pill" transition={{ type: 'spring', stiffness: 420, damping: 34 }} />}
-            <span className="ico">{it.ico}</span>
+            <span className="ico">{locked(it.id) ? '🔒' : it.ico}</span>
             {t.nav[it.id]}
           </button>
         ))}

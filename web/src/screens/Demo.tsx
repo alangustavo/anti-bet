@@ -459,18 +459,22 @@ function Settlement({ rank, season, shared, onClosed }: { rank: number; season: 
       const pending = !shared && walletPayer && publicKey ? loadDemoVault(publicKey) : null;
       const live = pending && publicKey && (await demoVaultLocked(connection, publicKey, pending)) ? pending : null;
       const existing = shared ? { leagueId: shared.leagueId, principal: shared.principal } : live ? { leagueId: BigInt(live.leagueId), principal: BigInt(usdLamports(live.usd)) } : undefined;
+      // A carteira do jogador só entra quando o depósito dele já está no cofre: aí ela só recebe
+      // (payout pago pela plataforma) e não assina nada. Sem depósito, a temporada roda inteira
+      // pela patrocinadora; a carteira nunca banca cofre nem bots.
+      const runner = existing && walletPayer ? walletPayer : sponsor;
+      if (!runner) throw new Error(t.sim.realNoSponsor);
       // Pódio on-chain = pódio do mata-mata, seja de jogador real ou de bot.
       const owner = (clubId: string, bots: PublicKey[]) =>
-        clubId === USER_CLUB ? payer.publicKey : addressOfClub(clubId) ? new PublicKey(addressOfClub(clubId)!) : bots[Number(clubId.slice(1)) - 1]!;
-      const r = await runSeasonSettlement(connection, payer, rank > 3 ? 0 : rank, (k, sig) => {
+        clubId === USER_CLUB ? runner.publicKey : addressOfClub(clubId) ? new PublicKey(addressOfClub(clubId)!) : bots[Number(clubId.slice(1)) - 1]!;
+      const r = await runSeasonSettlement(connection, runner, rank > 3 ? 0 : rank, (k, sig) => {
         setSigs((s) => ({ ...s, [k]: sig }));
         haptic.chain();
         ping(k === 'withdraw' ? 1320 : 980);
       }, {
         sponsor,
         clubs: CLUB_IDS.length,
-        userTurn: walletPayer ? () => new Promise<void>((resolve) => setUserTurn(() => resolve)) : undefined,
-        existing,
+                existing,
         members: shared?.members,
         winners: shared ? (bots) => season.playoff.podium.slice(0, 3).map((c) => owner(c, bots)) : undefined,
       });

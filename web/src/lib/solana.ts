@@ -193,6 +193,8 @@ export async function runSeasonSettlement(
 ): Promise<SettlementResult> {
   const house = !payer.bots && opts.sponsor?.bots ? opts.sponsor : payer;
   const split = house !== payer;
+  // Carteira de jogador nunca banca a liga: sem patrocinadora, ou sem cofre com o depósito dele, recusa.
+  if (!payer.bots && (!split || !opts.existing)) throw new Error('A Demo só usa sua carteira para liquidar um depósito seu já feito no cofre.');
   const existing = split ? opts.existing : undefined;
   const principal = existing?.principal ?? BigInt(Math.round((opts.principalSol ?? 0.1) * LAMPORTS_PER_SOL));
   const leagueId = existing?.leagueId ?? newLeagueId();

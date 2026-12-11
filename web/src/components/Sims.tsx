@@ -14,7 +14,7 @@ import { CgCredit, Crest, Sheet, rise } from './ui';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { useProfile } from '../lib/profile';
 import { MWA_NAME } from '../lib/mwa';
-import { ENTRY_TIERS, entryDepositTx, entryVaults, explorer, myEntryDeposits, sendViaWallet, sol, type EntryDeposit, type EntryVaultState } from '../lib/solana';
+import { DEMO_TIERS, demoDepositTx, demoVaultLocked, explorer, loadDemoVault, openDemoVault, saveDemoVault, sendViaWallet, sol, sponsorPayer, usdLamports, type DemoVault } from '../lib/solana';
 
 const usd = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 2 : 0 })}`;
 const load = <T,>(k: string, d: T): T => {
@@ -37,44 +37,47 @@ const APY = 0.07;
 const FEE_MARGIN = 3_000_000;
 const solStr = (lamports: number) => sol(lamports).toLocaleString('en-US', { maximumFractionDigits: 4 });
 
-/** Estado on-chain do jogador logado: saldo, vagas nos cofres e depósito já feito. */
-function useEntryChain(enabled: boolean) {
+/** Estado on-chain do jogador logado: saldo e o depósito que espera a Demo (cofre da demo). */
+function useDemoChain(enabled: boolean) {
   const { connection } = useConnection();
   const { publicKey } = useWallet();
   const [balance, setBalance] = useState<number | null>(null);
-  const [vaults, setVaults] = useState<EntryVaultState[]>([]);
-  const [mine, setMine] = useState<EntryDeposit[]>([]);
+  const [vault, setVault] = useState<DemoVault | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!enabled || !publicKey) {
-      setMine([]);
+      setVault(null);
       setBalance(null);
       return;
     }
     let alive = true;
-    Promise.all([connection.getBalance(publicKey, 'confirmed'), entryVaults(connection), myEntryDeposits(connection, publicKey)])
-      .then(([b, v, m]) => {
+    const v = loadDemoVault(publicKey);
+    Promise.all([connection.getBalance(publicKey, 'confirmed'), v ? demoVaultLocked(connection, publicKey, v) : Promise.resolve(false)])
+      .then(([b, locked]) => {
         if (!alive) return;
         setBalance(b);
-        setVaults(v);
-        setMine(m);
+        // A Demo já liquidou e devolveu: o capital está livre de novo.
+        if (v && !locked) saveDemoVault(publicKey, null);
+        setVault(v && locked ? v : null);
       })
       .catch(() => {});
     return () => {
       alive = false;
     };
   }, [enabled, publicKey, connection, tick]);
-  return { balance, vaults, mine, refresh: () => setTick((x) => x + 1) };
+  return { balance, vault, refresh: () => setTick((x) => x + 1) };
 }
 
 export function DepositCard() {
   const { t } = useI18n();
-  const { notify } = useGame();
+  const { notify, go } = useGame();
   const profile = useProfile();
   const real = profile.signedIn;
   const { connection } = useConnection();
   const { publicKey, sendTransaction, wallet } = useWallet();
-  const chain = useEntryChain(real);
+  const chain = useDemoChain(real);
+  // Cofre aberto pela patrocinadora, esperando a assinatura do usuário (segundo toque).
+  const [ready, setReady] = useState<{ leagueId: bigint; usd: number } | null>(null);
   const [locked, setLocked] = useState<number | null>(() => load<number | null>(DEP_KEY, null));
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState(locked ?? 50);
@@ -83,16 +86,15 @@ export function DepositCard() {
   const [err, setErr] = useState<string | null>(null);
   const division = (id: string) => t.home.divisionName(id);
   const entry = DIVISION_ORDER[0]!;
-  const amounts: readonly number[] = real ? ENTRY_TIERS.map((x) => x.usd) : AMOUNTS;
+  const amounts: readonly number[] = real ? DEMO_TIERS : AMOUNTS;
   const pick = amounts.includes(amount) ? amount : 50;
   const top = fundedUpTo(pick);
   // Rendimento sobre a janela da temporada: 54 rodadas + 4 dias de mata-mata + liquidação.
   const seasonYield = pick * APY * ((SEASON.rounds + SEASON.playoffDays + 1) / 365);
-  const tier = ENTRY_TIERS.find((x) => x.usd === pick);
-  const vault = chain.vaults.find((v) => v.usd === pick);
+  const tier = real ? { usd: pick, lamports: usdLamports(pick) } : undefined;
   const lowBalance = real && tier && chain.balance !== null && chain.balance < tier.lamports + FEE_MARGIN;
-  const full = !!vault && vault.maxPlayers > 0 && vault.players >= vault.maxPlayers;
-  const already = chain.mine.some((d) => d.usd === pick);
+  // Um depósito por vez: fica travado até a Demo liquidar e devolver.
+  const already = !!chain.vault;
 
   const confirmSim = () => {
     haptic.goal();
@@ -102,12 +104,22 @@ export function DepositCard() {
     notify(t.sim.depDone);
   };
 
+  // 1º toque: a patrocinadora abre o cofre (e espera finalizar). 2º toque: a carteira assina o depósito,
+  // direto no gesto, como a carteira mobile exige.
   const confirmReal = async () => {
     if (!publicKey || !tier) return;
     setSending(true);
     setErr(null);
     try {
-      const s = await sendViaWallet(connection, sendTransaction, publicKey, entryDepositTx(publicKey, pick), [], wallet?.adapter.name === MWA_NAME);
+      if (!ready || ready.usd !== pick) {
+        const house = await sponsorPayer();
+        if (!house) throw new Error(t.sim.realNoSponsor);
+        setReady({ leagueId: await openDemoVault(connection, house, pick), usd: pick });
+        return;
+      }
+      const s = await sendViaWallet(connection, sendTransaction, publicKey, demoDepositTx(publicKey, ready.leagueId), [], wallet?.adapter.name === MWA_NAME);
+      saveDemoVault(publicKey, { leagueId: ready.leagueId.toString(), usd: ready.usd });
+      setReady(null);
       haptic.goal();
       setSig(s);
       notify(t.sim.realDone);
@@ -119,10 +131,7 @@ export function DepositCard() {
     }
   };
 
-  // Resumo do card: soma de todos os cofres em que a carteira depositou.
-  const mine = real && chain.mine.length
-    ? { usd: chain.mine.reduce((a, d) => a + d.usd, 0), lamports: chain.mine.reduce((a, d) => a + d.lamports, 0) }
-    : null;
+  const mine = real && chain.vault ? { usd: chain.vault.usd, lamports: usdLamports(chain.vault.usd) } : null;
 
   return (
     <>
@@ -162,7 +171,7 @@ export function DepositCard() {
               {amounts.map((a) => (
                 <button key={a} className={`chip amount-chip ${pick === a ? 'lime' : ''}`} onClick={() => (haptic.tap(), setAmount(a), setErr(null))}>
                   {usd(a)}
-                  {real && chain.mine.some((d) => d.usd === a) ? ' ✓' : ''}
+                  {real && chain.vault?.usd === a ? ' ✓' : ''}
                 </button>
               ))}
             </div>
@@ -178,11 +187,6 @@ export function DepositCard() {
             <p className="muted small" style={{ margin: '6px 0 0' }}>{t.sim.depYield(usd(seasonYield))}</p>
             {real ? (
               <div className="mt12" style={{ display: 'grid', gap: 4 }}>
-                {vault && (
-                  <a className="small mono" href={explorer('address', vault.division.toBase58())} target="_blank" rel="noreferrer">
-                    Vault {vault.division.toBase58().slice(0, 6)}… · {t.sim.realSeats(vault.players, vault.maxPlayers)} ↗
-                  </a>
-                )}
                 {chain.balance !== null && <span className="small mono">{t.sim.realBalance(solStr(chain.balance))}</span>}
                 <span className="muted small">{t.sim.realUntil}</span>
               </div>
@@ -222,9 +226,17 @@ export function DepositCard() {
                   <a href="https://faucet.solana.com" target="_blank" rel="noreferrer">{t.sim.realFaucet}</a>
                 </p>
               )}
-              <button className="btn primary block deposit-real" disabled={sending || already || full || !!lowBalance || !tier} onClick={() => void confirmReal()}>
-                {sending ? t.sim.realSending : already ? `✓ ${t.sim.realHave}` : t.sim.realConfirm(solStr(tier?.lamports ?? 0))}
-              </button>
+              {already ? (
+                <button className="btn primary block deposit-real" onClick={() => (haptic.tap(), setOpen(false), go('demo'))}>
+                  {t.sim.realGoDemo}
+                </button>
+              ) : (
+                <button className="btn primary block deposit-real" disabled={sending || !!lowBalance || !tier} onClick={() => void confirmReal()}>
+                  {sending
+                    ? ready ? t.sim.realSending : t.sim.realOpening
+                    : ready?.usd === pick ? t.sim.realConfirm(solStr(tier?.lamports ?? 0)) : t.sim.realOpen(solStr(tier?.lamports ?? 0))}
+                </button>
+              )}
               {sig && (
                 <a className="chip lime" href={explorer('tx', sig)} target="_blank" rel="noreferrer">{t.sim.realExplorer}</a>
               )}

@@ -181,12 +181,15 @@ export async function runSeasonSettlement(
     sponsor?: Payer | null;
     /** Antes da assinatura do usuário: resolve no toque dele (a carteira mobile só abre a partir de um gesto). */
     userTurn?: () => Promise<void>;
+    /** Cofre já aberto pelo card de depósito, com o depósito do usuário dentro: a Demo só completa a liga. */
+    existing?: { leagueId: bigint; principal: bigint };
   } = {},
 ): Promise<SettlementResult> {
   const house = !payer.bots && opts.sponsor?.bots ? opts.sponsor : payer;
   const split = house !== payer;
-  const principal = BigInt(Math.round((opts.principalSol ?? 0.1) * LAMPORTS_PER_SOL));
-  const leagueId = BigInt.asUintN(64, BigInt(Date.now()) * 1000n + BigInt(Math.floor(Math.random() * 1000)));
+  const existing = split ? opts.existing : undefined;
+  const principal = existing?.principal ?? BigInt(Math.round((opts.principalSol ?? 0.1) * LAMPORTS_PER_SOL));
+  const leagueId = existing?.leagueId ?? newLeagueId();
   const division = divisionPda(leagueId);
 
   // Bots: com a patrocinadora, as chaves ficam no servidor (todos os clubes da liga depositam);
@@ -197,6 +200,7 @@ export async function runSeasonSettlement(
   let b = 0;
   for (let pos = 1; pos <= 3; pos++) winners.push(pos === userRank ? payer.publicKey : botKeys[b++]!);
   const owners = [payer.publicKey, ...botKeys];
+  if (split) await assertHouseFunds(conn, house, principal * BigInt(botKeys.length));
   const chunk = <T,>(xs: T[], n: number) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
   // 1. Cofre + depósitos (os bots em lotes, para caber no limite de tamanho da transação).
@@ -205,19 +209,22 @@ export async function runSeasonSettlement(
   const userDeposit = ixDeposit(split ? payer.publicKey : house.publicKey, division, payer.publicKey);
   const batches = chunk(botKeys, 9);
   let s1 = '';
+  // Com a carteira do usuário: cofre vazio primeiro, depois a assinatura dele e só então os bots.
+  // Se ele desistir na carteira, nenhum depósito dos bots fica preso num cofre sem liquidação.
+  if (split && !existing) {
+    await house.send(conn, new Transaction().add(create), []);
+    // A carteira simula a transação pelo RPC dela: espera o cofre recém-criado ficar finalizado
+    // para ela enxergá-lo (antes disso o Phantom fica carregando para sempre).
+    await waitFinalized(conn, division);
+    if (opts.userTurn) await opts.userTurn();
+    s1 = await payer.send(conn, new Transaction().add(userDeposit), []);
+  }
   for (let i = 0; i < batches.length; i++) {
     const tx = new Transaction();
-    if (i === 0) tx.add(create);
+    if (i === 0 && !split) tx.add(create);
     batches[i]!.forEach((o) => tx.add(ixDeposit(house.publicKey, division, o)));
     if (!split && i === batches.length - 1) tx.add(userDeposit);
     s1 = await house.send(conn, tx, []);
-  }
-  if (split) {
-    // A carteira simula a transação pelo RPC dela: espera o cofre recém-criado ficar finalizado
-    // para ela enxergá-lo (antes disso o Phantom fica carregando para sempre).
-    for (let i = 0; i < 30 && !(await conn.getAccountInfo(division, 'finalized')); i++) await new Promise((r) => setTimeout(r, 1500));
-    if (opts.userTurn) await opts.userTurn();
-    s1 = await payer.send(conn, new Transaction().add(userDeposit), []);
   }
   onStep('deposit', s1);
 
@@ -354,6 +361,67 @@ export interface EntryDeposit {
 }
 
 /** Depósito desta carteira em algum cofre de entrada (conta Player on-chain), se houver. */
+/* ───────────── Cofre da demo: o depósito fica travado até a pessoa rodar a Demo ───────────── */
+
+/** Faixas do depósito real (US$ 1 = 0,001 SOL). Os 27 bots depositam o mesmo valor; US$ 1.000 passaria do saldo da patrocinadora. */
+export const DEMO_TIERS = [10, 50, 200] as const;
+export const usdLamports = (usd: number) => usd * 1_000_000;
+
+export function newLeagueId(): bigint {
+  return BigInt.asUintN(64, BigInt(Date.now()) * 1000n + BigInt(Math.floor(Math.random() * 1000)));
+}
+
+/** A patrocinadora tem saldo para os depósitos dos bots (+ taxas e aluguel)? Falha antes de pedir a assinatura do usuário. */
+export async function assertHouseFunds(conn: Connection, house: Payer, botDeposits: bigint): Promise<void> {
+  const need = botDeposits + 100_000_000n;
+  const have = BigInt(await conn.getBalance(house.publicKey, 'confirmed'));
+  if (have < need) throw new Error(`A patrocinadora da demo está sem saldo para os bots (tem ${sol(Number(have)).toFixed(3)} SOL, precisa de ${sol(Number(need)).toFixed(3)}). Tente um valor menor ou mais tarde.`);
+}
+
+/** Espera a conta ficar finalizada: a carteira simula pelo RPC dela e não enxerga contas recém-criadas. */
+export async function waitFinalized(conn: Connection, account: PublicKey): Promise<void> {
+  for (let i = 0; i < 30 && !(await conn.getAccountInfo(account, 'finalized')); i++) await new Promise((r) => setTimeout(r, 1500));
+}
+
+export interface DemoVault {
+  leagueId: string;
+  usd: number;
+}
+const demoVaultKey = (owner: PublicKey) => `antibet:demo-vault:${owner.toBase58()}`;
+
+export function loadDemoVault(owner: PublicKey): DemoVault | null {
+  try {
+    return JSON.parse(localStorage.getItem(demoVaultKey(owner)) ?? 'null') as DemoVault | null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveDemoVault(owner: PublicKey, v: DemoVault | null): void {
+  if (v) localStorage.setItem(demoVaultKey(owner), JSON.stringify(v));
+  else localStorage.removeItem(demoVaultKey(owner));
+}
+
+/** O depósito ainda está no cofre? (o payout da Demo fecha a conta do jogador) */
+export async function demoVaultLocked(conn: Connection, owner: PublicKey, v: DemoVault): Promise<boolean> {
+  return !!(await conn.getAccountInfo(playerPda(divisionPda(BigInt(v.leagueId)), owner), 'confirmed'));
+}
+
+/** A patrocinadora abre um cofre novo com o principal da faixa escolhida e espera ele finalizar. */
+export async function openDemoVault(conn: Connection, house: Payer, usd: number): Promise<bigint> {
+  await assertHouseFunds(conn, house, BigInt(usdLamports(usd)) * BigInt(house.bots?.length ?? 27));
+  const leagueId = newLeagueId();
+  const now = BigInt(Math.floor(Date.now() / 1000));
+  await house.send(conn, new Transaction().add(ixCreateLeague(house.publicKey, leagueId, 0, BigInt(usdLamports(usd)), MAX_PLAYERS, now - 60n)), []);
+  await waitFinalized(conn, divisionPda(leagueId));
+  return leagueId;
+}
+
+/** Depósito do usuário no cofre da demo: a carteira dele paga e fica como dona do principal. */
+export function demoDepositTx(owner: PublicKey, leagueId: bigint): Transaction {
+  return new Transaction().add(ixDeposit(owner, divisionPda(leagueId), owner));
+}
+
 /** Depósitos da carteira nos cofres de entrada, um por faixa, do maior para o menor. */
 export async function myEntryDeposits(conn: Connection, owner: PublicKey): Promise<EntryDeposit[]> {
   const divs = ENTRY_TIERS.map((t) => divisionPda(t.leagueId));

@@ -8,7 +8,7 @@ import { buildSeason, NotEnoughDays, type SeasonData } from '../lib/season';
 import { CLUB_COLORS, CLUB_IDS, fmtPct, USER_CLUB } from '../lib/squad';
 import { useI18n } from '../lib/i18n';
 import { MWA_NAME } from '../lib/mwa';
-import { explorer, runSeasonSettlement, sendViaWallet, sol, sponsorPayer, type Payer, type SettlementResult, type SettlementStep } from '../lib/solana';
+import { demoVaultLocked, explorer, loadDemoVault, runSeasonSettlement, saveDemoVault, sendViaWallet, sol, sponsorPayer, usdLamports, type Payer, type SettlementResult, type SettlementStep } from '../lib/solana';
 import { CgCredit, CountUp, Scoreboard } from '../components/ui';
 import { championship, crowd, goalBurst, haptic, ping, whistle } from '../lib/fx';
 
@@ -356,6 +356,7 @@ function Settlement({ rank }: { rank: number }) {
   const { connection } = useConnection();
   const { t } = useI18n();
   const walletPayer = useWalletPayer();
+  const { publicKey } = useWallet();
   const [sponsor, setSponsor] = useState<Payer | null>(null);
   useEffect(() => {
     let alive = true;
@@ -387,6 +388,9 @@ function Settlement({ rank }: { rank: number }) {
     setSigs({});
     haptic.tap();
     try {
+      // Depósito feito no card da Home: a Demo usa esse cofre (já com o depósito dentro) e, ao fechar, libera o capital.
+      const pending = walletPayer && publicKey ? loadDemoVault(publicKey) : null;
+      const live = pending && publicKey && (await demoVaultLocked(connection, publicKey, pending)) ? pending : null;
       const r = await runSeasonSettlement(connection, payer, rank > 3 ? 0 : rank, (k, sig) => {
         setSigs((s) => ({ ...s, [k]: sig }));
         haptic.chain();
@@ -395,7 +399,9 @@ function Settlement({ rank }: { rank: number }) {
         sponsor,
         clubs: CLUB_IDS.length,
         userTurn: walletPayer ? () => new Promise<void>((resolve) => setUserTurn(() => resolve)) : undefined,
+        existing: live ? { leagueId: BigInt(live.leagueId), principal: BigInt(usdLamports(live.usd)) } : undefined,
       });
+      if (publicKey) saveDemoVault(publicKey, null);
       setResult(r);
       setState('done');
       championship();

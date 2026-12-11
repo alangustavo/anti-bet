@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey, TransactionInstruction, TransactionMessage, VersionedTransaction } from '@solana/web3.js';
 import { Buffer } from 'buffer';
+import { MWA_NAME, mwaSignMessage, mwaSignTransaction } from './mwa';
 import { ed25519 } from '@noble/curves/ed25519.js';
 
 export type Role = 'player' | 'investor';
@@ -88,13 +89,14 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
   // Formas de provar a posse da carteira, na ordem de tentativa. No Android (Mobile Wallet
   // Adapter) várias carteiras ignoram o SIWS e nem mostram o pedido de signMessage; lá a primeira
   // opção é assinar (sem enviar) uma transação de memo, o mesmo fluxo que os depósitos já usam.
-  const isMwa = wallet?.adapter.name === 'Mobile Wallet Adapter';
+  const isMwa = wallet?.adapter.name === MWA_NAME;
   const methods = useMemo<SignMethod[]>(() => {
+    // Android: sessão MWA própria (lib/mwa.ts), mensagem primeiro e transação de memo como reserva.
+    if (isMwa) return ['message', 'tx'];
     const m: SignMethod[] = [];
-    if (isMwa && signTransaction) m.push('tx');
-    if (!isMwa && walletSignIn) m.push('siws');
+    if (walletSignIn) m.push('siws');
     if (signMessage) m.push('message');
-    if (!isMwa && signTransaction) m.push('tx');
+    if (signTransaction) m.push('tx');
     return m;
   }, [isMwa, walletSignIn, signMessage, signTransaction]);
   const [attempt, setAttempt] = useState(0);
@@ -141,7 +143,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
       }).then((out) => ({ bytes: out.signedMessage, sig: out.signature, key: out.account.publicKey as Uint8Array }));
     } else if (method === 'message') {
       const bytes = new TextEncoder().encode(text);
-      pending = signMessage!(bytes).then((sig) => ({ bytes, sig, key: publicKey.toBytes() }));
+      pending = (isMwa ? mwaSignMessage(publicKey, bytes) : signMessage!(bytes)).then((sig) => ({ bytes, sig, key: publicKey.toBytes() }));
     } else {
       if (!blockhash.current) {
         note('tx: blockhash ainda não carregou');
@@ -158,7 +160,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
         ],
       }).compileToLegacyMessage();
       // Só assinada, nunca enviada: nenhuma taxa é cobrada.
-      pending = signTransaction!(new VersionedTransaction(msg)).then((signed) => {
+      const unsigned = new VersionedTransaction(msg);
+      pending = (isMwa ? mwaSignTransaction(publicKey, unsigned) : signTransaction!(unsigned)).then((signed) => {
         const keys = signed.message.staticAccountKeys;
         const i = keys.findIndex((k) => k.equals(publicKey));
         const sig = i >= 0 ? signed.signatures[i] : undefined;
@@ -187,7 +190,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     } finally {
       setSigning(false);
     }
-  }, [publicKey, method, methods, signing, walletSignIn, signMessage, signTransaction, persist, stored, note, wallet]);
+  }, [publicKey, method, methods, signing, isMwa, walletSignIn, signMessage, signTransaction, persist, stored, note, wallet]);
 
   const setRole = useCallback((role: Role | null) => stored && persist({ ...stored, role }), [stored, persist]);
   const signOut = useCallback(() => {

@@ -1,4 +1,5 @@
 import { Buffer } from 'buffer';
+import { mwaSignAndSend } from './mwa';
 import {
   Connection,
   Keypair,
@@ -266,13 +267,14 @@ type WalletSend = (tx: VersionedTransaction, conn: Connection, opts?: SendOption
  * signatários extras: o Mobile Wallet Adapter serializa a Transaction legacy exigindo todas as
  * assinaturas ("Missing signature for public key") e ignora `signers`, então pré-assinamos aqui.
  */
-export async function sendViaWallet(conn: Connection, send: WalletSend, feePayer: PublicKey, tx: Transaction, extra: Keypair[] = []): Promise<string> {
+export async function sendViaWallet(conn: Connection, send: WalletSend, feePayer: PublicKey, tx: Transaction, extra: Keypair[] = [], viaMwa = false): Promise<string> {
   const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash('confirmed');
   tx.recentBlockhash = blockhash;
   tx.feePayer = feePayer;
   const vtx = new VersionedTransaction(tx.compileMessage());
   if (extra.length) vtx.sign(extra);
-  const sig = await send(vtx, conn, { preflightCommitment: 'confirmed' });
+  // Android: sessão MWA própria (o Phantom recusa a reautorização do adaptador padrão).
+  const sig = viaMwa ? await mwaSignAndSend(feePayer, vtx) : await send(vtx, conn, { preflightCommitment: 'confirmed' });
   const res = await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
   if (res.value.err) throw new Error(`transaction failed: ${JSON.stringify(res.value.err)}`);
   return sig;

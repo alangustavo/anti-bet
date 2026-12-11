@@ -7,6 +7,7 @@ import { useGame } from '../lib/store';
 import { buildSeason, NotEnoughDays, type SeasonData } from '../lib/season';
 import { CLUB_COLORS, CLUB_IDS, fmtPct, USER_CLUB } from '../lib/squad';
 import { useI18n } from '../lib/i18n';
+import { MWA_NAME } from '../lib/mwa';
 import { explorer, runSeasonSettlement, sendViaWallet, sol, sponsorPayer, type Payer, type SettlementResult, type SettlementStep } from '../lib/solana';
 import { CgCredit, CountUp, Scoreboard } from '../components/ui';
 import { championship, crowd, goalBurst, haptic, ping, whistle } from '../lib/fx';
@@ -22,7 +23,7 @@ function useWalletPayer(): Payer | null {
     return {
       publicKey,
       label: wallet?.adapter.name ?? 'Wallet',
-      send: (conn, tx: Transaction, extra: Keypair[]) => sendViaWallet(conn, sendTransaction, publicKey, tx, extra),
+      send: (conn, tx: Transaction, extra: Keypair[]) => sendViaWallet(conn, sendTransaction, publicKey, tx, extra, wallet?.adapter.name === MWA_NAME),
     } satisfies Payer;
   }, [publicKey, sendTransaction, wallet]);
 }

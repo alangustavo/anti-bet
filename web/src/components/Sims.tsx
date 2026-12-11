@@ -13,6 +13,7 @@ import { haptic } from '../lib/fx';
 import { CgCredit, Crest, Sheet, rise } from './ui';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { useProfile } from '../lib/profile';
+import { MWA_NAME } from '../lib/mwa';
 import { ENTRY_TIERS, entryDepositTx, entryVaults, explorer, myEntryDeposit, sendViaWallet, sol, type EntryDeposit, type EntryVaultState } from '../lib/solana';
 
 const usd = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 2 : 0 })}`;
@@ -72,7 +73,7 @@ export function DepositCard() {
   const profile = useProfile();
   const real = profile.signedIn;
   const { connection } = useConnection();
-  const { publicKey, sendTransaction } = useWallet();
+  const { publicKey, sendTransaction, wallet } = useWallet();
   const chain = useEntryChain(real);
   const [locked, setLocked] = useState<number | null>(() => load<number | null>(DEP_KEY, null));
   const [open, setOpen] = useState(false);
@@ -106,7 +107,7 @@ export function DepositCard() {
     setSending(true);
     setErr(null);
     try {
-      const s = await sendViaWallet(connection, sendTransaction, publicKey, entryDepositTx(publicKey, pick));
+      const s = await sendViaWallet(connection, sendTransaction, publicKey, entryDepositTx(publicKey, pick), [], wallet?.adapter.name === MWA_NAME);
       haptic.goal();
       setSig(s);
       notify(t.sim.realDone);

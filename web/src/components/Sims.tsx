@@ -14,7 +14,7 @@ import { CgCredit, Crest, Sheet, rise } from './ui';
 import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { useProfile } from '../lib/profile';
 import { MWA_NAME } from '../lib/mwa';
-import { ENTRY_TIERS, entryDepositTx, entryVaults, explorer, myEntryDeposit, sendViaWallet, sol, type EntryDeposit, type EntryVaultState } from '../lib/solana';
+import { ENTRY_TIERS, entryDepositTx, entryVaults, explorer, myEntryDeposits, sendViaWallet, sol, type EntryDeposit, type EntryVaultState } from '../lib/solana';
 
 const usd = (v: number) => `$${v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 2 : 0 })}`;
 const load = <T,>(k: string, d: T): T => {
@@ -43,16 +43,16 @@ function useEntryChain(enabled: boolean) {
   const { publicKey } = useWallet();
   const [balance, setBalance] = useState<number | null>(null);
   const [vaults, setVaults] = useState<EntryVaultState[]>([]);
-  const [mine, setMine] = useState<EntryDeposit | null>(null);
+  const [mine, setMine] = useState<EntryDeposit[]>([]);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!enabled || !publicKey) {
-      setMine(null);
+      setMine([]);
       setBalance(null);
       return;
     }
     let alive = true;
-    Promise.all([connection.getBalance(publicKey, 'confirmed'), entryVaults(connection), myEntryDeposit(connection, publicKey)])
+    Promise.all([connection.getBalance(publicKey, 'confirmed'), entryVaults(connection), myEntryDeposits(connection, publicKey)])
       .then(([b, v, m]) => {
         if (!alive) return;
         setBalance(b);
@@ -92,7 +92,7 @@ export function DepositCard() {
   const vault = chain.vaults.find((v) => v.usd === pick);
   const lowBalance = real && tier && chain.balance !== null && chain.balance < tier.lamports + FEE_MARGIN;
   const full = !!vault && vault.maxPlayers > 0 && vault.players >= vault.maxPlayers;
-  const already = chain.mine?.usd === pick;
+  const already = chain.mine.some((d) => d.usd === pick);
 
   const confirmSim = () => {
     haptic.goal();
@@ -119,7 +119,10 @@ export function DepositCard() {
     }
   };
 
-  const mine = real ? chain.mine : null;
+  // Resumo do card: soma de todos os cofres em que a carteira depositou.
+  const mine = real && chain.mine.length
+    ? { usd: chain.mine.reduce((a, d) => a + d.usd, 0), lamports: chain.mine.reduce((a, d) => a + d.lamports, 0) }
+    : null;
 
   return (
     <>
@@ -159,7 +162,7 @@ export function DepositCard() {
               {amounts.map((a) => (
                 <button key={a} className={`chip amount-chip ${pick === a ? 'lime' : ''}`} onClick={() => (haptic.tap(), setAmount(a), setErr(null))}>
                   {usd(a)}
-                  {real && chain.mine?.usd === a ? ' ✓' : ''}
+                  {real && chain.mine.some((d) => d.usd === a) ? ' ✓' : ''}
                 </button>
               ))}
             </div>

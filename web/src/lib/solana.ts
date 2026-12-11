@@ -328,18 +328,20 @@ export interface EntryDeposit {
 }
 
 /** Depósito desta carteira em algum cofre de entrada (conta Player on-chain), se houver. */
-export async function myEntryDeposit(conn: Connection, owner: PublicKey): Promise<EntryDeposit | null> {
+/** Depósitos da carteira nos cofres de entrada, um por faixa, do maior para o menor. */
+export async function myEntryDeposits(conn: Connection, owner: PublicKey): Promise<EntryDeposit[]> {
   const divs = ENTRY_TIERS.map((t) => divisionPda(t.leagueId));
   const players = divs.map((d) => playerPda(d, owner));
   const infos = await conn.getMultipleAccountsInfo(players, 'confirmed');
+  const out: EntryDeposit[] = [];
   for (let i = infos.length - 1; i >= 0; i--) {
     const info = infos[i];
     if (!info) continue;
     // 8 disc + 32 league + 32 owner → principal (u64 LE)
     const lamports = Number(info.data.readBigUInt64LE(72));
-    return { usd: ENTRY_TIERS[i]!.usd, division: divs[i]!, player: players[i]!, lamports };
+    out.push({ usd: ENTRY_TIERS[i]!.usd, division: divs[i]!, player: players[i]!, lamports });
   }
-  return null;
+  return out;
 }
 
 /** Transação do primeiro depósito: a própria carteira paga e fica como dona do principal. */

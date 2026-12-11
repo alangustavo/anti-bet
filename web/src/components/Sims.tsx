@@ -174,7 +174,7 @@ export function DepositCard() {
             </p>
             <p className="muted small" style={{ margin: '6px 0 0' }}>{t.sim.depYield(usd(seasonYield))}</p>
             {real ? (
-              <div className="stack mt12" style={{ gap: 4 }}>
+              <div className="mt12" style={{ display: 'grid', gap: 4 }}>
                 {vault && (
                   <a className="small mono" href={explorer('address', vault.division.toBase58())} target="_blank" rel="noreferrer">
                     Vault {vault.division.toBase58().slice(0, 6)}… · {t.sim.realSeats(vault.players, vault.maxPlayers)} ↗
@@ -211,7 +211,8 @@ export function DepositCard() {
             </div>
           </div>
           {real ? (
-            <div className="stack" style={{ gap: 8 }}>
+            // Fixo no rodapé do painel: em telas baixas o botão ficava escondido abaixo da dobra.
+            <div className="stack sheet-cta" style={{ gap: 8 }}>
               {lowBalance && (
                 <p className="small" style={{ margin: 0 }}>
                   {t.sim.realLow}{' '}
@@ -227,10 +228,10 @@ export function DepositCard() {
               {err && <p className="small" style={{ margin: 0, color: 'var(--red, #ff6b6b)' }}>{err}</p>}
             </div>
           ) : (
-            <>
+            <div className="stack sheet-cta" style={{ gap: 8 }}>
               <button className="btn primary block" onClick={confirmSim}>{t.sim.depConfirm(usd(pick))}</button>
               <p className="muted small center" style={{ margin: 0 }}>{t.sim.realSignIn}</p>
-            </>
+            </div>
           )}
         </div>
       </Sheet>

@@ -134,7 +134,9 @@ export async function sponsorPayer(): Promise<Payer | null> {
       for (const s of body.signatures) tx.addSignature(new PublicKey(b64(s.pubkey)), Buffer.from(b64(s.signature)));
       // serialize() confere todas as assinaturas antes de enviar.
       const sig = await conn.sendRawTransaction(tx.serialize());
-      await conn.confirmTransaction({ signature: sig, blockhash, lastValidBlockHeight }, 'confirmed');
+      // Consulta em vez de websocket: no celular, depois de voltar da carteira, o confirmTransaction
+      // levava ~35 s por transação, e o passo 3 (cerca de 12 transações) passava de um minuto.
+      await pollConfirmed(conn, sig, lastValidBlockHeight);
       return sig;
     },
   };
@@ -261,11 +263,11 @@ export async function runSeasonSettlement(
     return [ixPayout(house.publicKey, division, k), SystemProgram.transfer({ fromPubkey: k, toPubkey: house.publicKey, lamports: back })];
   };
   const s3 = await house.send(conn, new Transaction().add(ixPayout(house.publicKey, division, payer.publicKey)), []);
+  onStep('withdraw', s3); // o dinheiro do jogador já voltou; o resto é a arrumação dos robôs
   // Os outros jogadores reais também recebem direto na carteira (sem assinar nada).
   for (const part of chunk(members, 5)) await house.send(conn, new Transaction().add(...part.map((m) => ixPayout(house.publicKey, division, m))), []);
   if (local.length) await house.send(conn, new Transaction().add(...botKeys.flatMap(botOut)), local);
   else for (const part of chunk(botKeys.map((k, i) => [k, i] as const), 5)) await house.send(conn, new Transaction().add(...part.flatMap(([k, i]) => botOut(k, i))), []);
-  onStep('withdraw', s3);
 
   const y = interest;
   const first = Math.floor((y * 4000) / 10_000);

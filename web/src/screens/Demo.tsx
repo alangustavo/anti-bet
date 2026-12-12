@@ -566,7 +566,7 @@ function Settlement({ rank, season, shared, onClosed }: { rank: number; season: 
       {!profile.signedIn ? (
         <div className="stack mt16" style={{ gap: 8 }}>
           <p className="sim-seal small">🔒 {t.demo.guestLocked}</p>
-          <button className="btn primary block" onClick={() => go('home')}>{t.demo.guestCta}</button>
+          <button className="btn primary block" onClick={() => go('home')}>{publicKey ? t.demo.guestCtaSign : t.demo.guestCta}</button>
         </div>
       ) : userTurn ? (
         <button

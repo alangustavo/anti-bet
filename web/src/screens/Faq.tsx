@@ -65,6 +65,16 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
         ],
       },
       {
+        q: 'Nunca usei uma carteira Solana. Como começo?',
+        a: [
+          '1. Instale a Phantom ([phantom.com/download](https://phantom.com/download)): extensão no Chrome, Brave, Edge ou Firefox, ou o app no celular. Crie uma carteira nova só para testar, nunca uma com dinheiro de verdade.',
+          '2. Ative o devnet: Configurações → Configurações de desenvolvedor → ligue o Modo Testnet → escolha Solana Devnet. SOL de devnet não vale nada.',
+          '3. Pegue SOL grátis: copie seu endereço na Phantom, abra o [faucet.solana.com](https://faucet.solana.com), escolha Devnet e peça 0,5 SOL (0,05 já basta para a Demo).',
+          '4. Aqui no app, toque em Select Wallet → Phantom → Entrar. No celular, abra o app pelo navegador interno da Phantom.',
+          'Sem carteira, a Demo joga a temporada inteira, mas para antes da etapa on-chain. Para ver uma liquidação real sem instalar nada, veja esta Demo de 12/12 no Solana Explorer: [o depósito do jogador](https://explorer.solana.com/tx/5ExessXabbrVMbn1bptZ9n7t9QKtH8ZrFn7TRyFvwuBbaakvtxNtM7okrdjvBxKLGS5sZ32qyACKkrj4BHhqAYFN?cluster=devnet) (0,01 SOL), [o empréstimo à financeira](https://explorer.solana.com/tx/417bZCFjUhXwoaMDwBz7VhcwASfMuFcJrPGR2pkxvyYHz7i7vYa9aoCMxgmb8xZXC9pcc7SHoZgNb9XVsMyk4hrb?cluster=devnet) (0,28 SOL dos 28 clubes), [a devolução com juros e a divisão do rendimento](https://explorer.solana.com/tx/8bPMTadCXfuuqpXYEScmcEF4dKHmFh5i5v1AcVwpdP5YSbiWvpC49sGPKK1qK3epVAQkHtfkUbNDMD8YUQso5M6?cluster=devnet) (7% a.a. × 2/12 = 0,00327 SOL) e [o saque do jogador](https://explorer.solana.com/tx/4ifLjqXhbNRCbxuucwJU4zZohyxVAXHpyo7kD41W5r5UgEF5zcrpRsh2BqyHp2icTdPkFx2Yh48huU3SLANaJFsi?cluster=devnet): 100% do principal + o prêmio de campeão.',
+        ],
+      },
+      {
         q: 'Isto é aposta?',
         a: [
           'Não. Ninguém perde o que depositou, não há banca e não há odds: o jogo divide só o rendimento do dinheiro de todos. Também não prometemos retorno: numa temporada, o rendimento de cada um é pequeno (veja "Quanto isso rende").',
@@ -173,6 +183,16 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
         ],
       },
       {
+        q: 'Never used a Solana wallet? Start here',
+        a: [
+          '1. Install Phantom ([phantom.com/download](https://phantom.com/download)): a browser extension for Chrome, Brave, Edge or Firefox, or the phone app. Create a new wallet just for testing, never one that holds real funds.',
+          '2. Switch to devnet: Settings → Developer Settings → turn on Testnet Mode → choose Solana Devnet. Devnet SOL has no value.',
+          '3. Get free SOL: copy your address in Phantom, open [faucet.solana.com](https://faucet.solana.com), choose Devnet and request 0.5 SOL (0.05 is plenty for the Demo).',
+          '4. Here in the app, tap Select Wallet → Phantom → Sign in. On a phone, open the app inside Phantom’s own browser.',
+          'Without a wallet, the Demo plays the whole season but stops before the on-chain step. To see a real settlement without installing anything, here is a Demo from 12 Dec on Solana Explorer: [the player’s deposit](https://explorer.solana.com/tx/5ExessXabbrVMbn1bptZ9n7t9QKtH8ZrFn7TRyFvwuBbaakvtxNtM7okrdjvBxKLGS5sZ32qyACKkrj4BHhqAYFN?cluster=devnet) (0.01 SOL), [the loan to the lending reserve](https://explorer.solana.com/tx/417bZCFjUhXwoaMDwBz7VhcwASfMuFcJrPGR2pkxvyYHz7i7vYa9aoCMxgmb8xZXC9pcc7SHoZgNb9XVsMyk4hrb?cluster=devnet) (0.28 SOL from all 28 clubs), [the repayment with interest and the yield split](https://explorer.solana.com/tx/8bPMTadCXfuuqpXYEScmcEF4dKHmFh5i5v1AcVwpdP5YSbiWvpC49sGPKK1qK3epVAQkHtfkUbNDMD8YUQso5M6?cluster=devnet) (7% APY × 2/12 = 0.00327 SOL) and [the player’s payout](https://explorer.solana.com/tx/4ifLjqXhbNRCbxuucwJU4zZohyxVAXHpyo7kD41W5r5UgEF5zcrpRsh2BqyHp2icTdPkFx2Yh48huU3SLANaJFsi?cluster=devnet): 100% of the principal + the champion’s prize.',
+        ],
+      },
+      {
         q: 'Is this a bet?',
         a: [
           'No. Nobody loses their deposit, there is no house and no odds: the game only splits the yield on everyone’s money. We also promise no return: over one season each player’s yield is small (see "How much does it actually earn?").',
@@ -244,6 +264,14 @@ const TEXT: Record<Lang, { eyebrow: string; title: string; lead: string; calTitl
   },
 };
 
+// [texto](url) vira link clicável nas respostas do FAQ.
+function linkify(p: string) {
+  return p.split(/(\[[^\]]+\]\(https:\/\/[^)\s]+\))/).map((part, i) => {
+    const m = part.match(/^\[([^\]]+)\]\((https:\/\/[^)\s]+)\)$/);
+    return m ? <a key={i} href={m[2]} target="_blank" rel="noopener noreferrer">{m[1]}</a> : part;
+  });
+}
+
 export default function Faq() {
   const { lang } = useI18n();
   const { go } = useGame();
@@ -296,7 +324,7 @@ export default function Faq() {
             <details key={it.q} className="card faq-item" open={i === 0}>
               <summary>{it.q}</summary>
               {it.a.map((p) => (
-                <p key={p} className="small" style={{ margin: '8px 0 0' }}>{p}</p>
+                <p key={p} className="small" style={{ margin: '8px 0 0' }}>{linkify(p)}</p>
               ))}
             </details>
           ))}

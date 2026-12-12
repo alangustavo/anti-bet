@@ -4,7 +4,7 @@
 
 **Live app:** https://antibet.jornadio.com. It is a mobile-first PWA on Solana devnet, in English and Portuguese.
 
-**Demo video (2:19):** https://youtu.be/k0lNrAmcpDU · **50-second pitch:** https://youtu.be/unNRpDU-3y0 · **How it works / FAQ:** https://antibet.jornadio.com/#faq
+**Demo video (2:19):** https://youtu.be/k0lNrAmcpDU · **50-second pitch:** https://youtu.be/unNRpDU-3y0 · **How it works / FAQ:** https://antibet.jornadio.com/#faq · **No wallet? [See a real settlement on Solana Explorer](#try-it-in-2-minutes-judges)**
 
 Built for the **Long Tail hackathon (CoinGecko API × Superteam on Solana)**, from scratch, in December 2026.
 
@@ -38,6 +38,15 @@ The sponsorship side grows into a **marketplace of leagues funded by investors**
 ## Try it in 2 minutes (judges)
 
 **Without a wallet (1 minute):** open https://antibet.jornadio.com (switch to **EN** at the top), tap **Demo** and then **Kick-off**. The app pulls 90 days of real daily candles from CoinGecko for about 50 assets (crypto, tokenized gold and 5 tokenized stocks) and plays a full season in the official format, **28 clubs, 54 home-and-away rounds and the top-4 final knockout** (58 real days), in about 15 seconds. You see the table, the knockout and the podium. **Paying out the prizes and settling on Solana need a wallet and a deposit**, so without one the season stops before the on-chain step. **How it works** (the **?** button) is also open.
+
+**See a real settlement without a wallet (30 seconds):** a Demo run from 12 Dec 2026 on Solana devnet, on Solana Explorer:
+
+| Step | Transaction | What to look at |
+|---|---|---|
+| Player's deposit (the only transaction the player signs) | [`5Exess…`](https://explorer.solana.com/tx/5ExessXabbrVMbn1bptZ9n7t9QKtH8ZrFn7TRyFvwuBbaakvtxNtM7okrdjvBxKLGS5sZ32qyACKkrj4BHhqAYFN?cluster=devnet) | 0.01 SOL (the US$10 tier) into the league vault |
+| League lends the principal | [`417bZC…`](https://explorer.solana.com/tx/417bZCFjUhXwoaMDwBz7VhcwASfMuFcJrPGR2pkxvyYHz7i7vYa9aoCMxgmb8xZXC9pcc7SHoZgNb9XVsMyk4hrb?cluster=devnet) | 0.28 SOL from all 28 clubs to the simulated lending reserve |
+| Repay + settle | [`8bPMTa…`](https://explorer.solana.com/tx/8bPMTadCXfuuqpXYEScmcEF4dKHmFh5i5v1AcVwpdP5YSbiWvpC49sGPKK1qK3epVAQkHtfkUbNDMD8YUQso5M6?cluster=devnet) | 0.28 SOL back plus 0.00327 SOL interest (7% APY × 2/12), split 40/22/13 to the top 3, 20% to the World Cup vault, 5% to the protocol |
+| Player's payout (signed by the platform) | [`4ifLjq…`](https://explorer.solana.com/tx/4ifLjqXhbNRCbxuucwJU4zZohyxVAXHpyo7kD41W5r5UgEF5zcrpRsh2BqyHp2icTdPkFx2Yh48huU3SLANaJFsi?cluster=devnet) | 100% of the principal + the champion's 40% share, straight to the player's wallet |
 
 **With a wallet (the full loop on Solana devnet, about 3 minutes the first time):**
 

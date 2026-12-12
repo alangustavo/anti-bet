@@ -154,7 +154,8 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
         statement: 'Sign in to Anti-Bet. This only proves you own this wallet: it is free and sends no transaction.',
         uri: location.origin,
         version: '1',
-        chainId: 'solana:devnet',
+        // Sem chainId: o login só prova a posse da carteira. Com 'solana:devnet', a Phantom recusa o
+        // pedido quando está em outra rede ("chain ID does not match the provided chain ID").
         nonce,
         issuedAt: issued,
       }).then((out) => ({ bytes: out.signedMessage, sig: out.signature, key: out.account.publicKey as Uint8Array }));

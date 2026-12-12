@@ -265,9 +265,11 @@ export async function runSeasonSettlement(
   const s3 = await house.send(conn, new Transaction().add(ixPayout(house.publicKey, division, payer.publicKey)), []);
   onStep('withdraw', s3); // o dinheiro do jogador já voltou; o resto é a arrumação dos robôs
   // Os outros jogadores reais também recebem direto na carteira (sem assinar nada).
-  for (const part of chunk(members, 5)) await house.send(conn, new Transaction().add(...part.map((m) => ixPayout(house.publicKey, division, m))), []);
+  // Em paralelo: cada assinatura do servidor da demo leva alguns segundos, e em fila os ~6 lotes
+  // dos robôs deixavam o passo 3 em "assinando" por quase 2 minutos depois de o jogador já ter recebido.
+  await Promise.all(chunk(members, 5).map((part) => house.send(conn, new Transaction().add(...part.map((m) => ixPayout(house.publicKey, division, m))), [])));
   if (local.length) await house.send(conn, new Transaction().add(...botKeys.flatMap(botOut)), local);
-  else for (const part of chunk(botKeys.map((k, i) => [k, i] as const), 5)) await house.send(conn, new Transaction().add(...part.flatMap(([k, i]) => botOut(k, i))), []);
+  else await Promise.all(chunk(botKeys.map((k, i) => [k, i] as const), 5).map((part) => house.send(conn, new Transaction().add(...part.flatMap(([k, i]) => botOut(k, i))), [])));
 
   const y = interest;
   const first = Math.floor((y * 4000) / 10_000);

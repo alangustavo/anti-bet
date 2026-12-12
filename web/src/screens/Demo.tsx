@@ -476,8 +476,12 @@ function Settlement({ rank, season, shared, onClosed }: { rank: number; season: 
       // A carteira do jogador só entra quando o depósito dele já está no cofre: aí ela só recebe
       // (payout pago pela plataforma) e não assina nada. Sem depósito, a temporada roda inteira
       // pela patrocinadora; a carteira nunca banca cofre nem bots.
-      const runner = existing && walletPayer ? walletPayer : sponsor;
-      if (!runner) throw new Error(t.sim.realNoSponsor);
+      // O patrocinador da demo vem do servidor; se ainda não chegou (toque rápido), busca agora em vez de
+      // seguir sem ele: sem patrocinador, a carteira pareceria bancar os robôs e a guarda bloquearia.
+      const house = sponsor ?? (await sponsorPayer().catch(() => null));
+      if (house && !sponsor) setSponsor(house);
+      const runner = existing && walletPayer ? walletPayer : house;
+      if (!runner || !house) throw new Error(t.sim.realNoSponsor);
       // Pódio on-chain = pódio do mata-mata, seja de jogador real ou de bot.
       const owner = (clubId: string, bots: PublicKey[]) =>
         clubId === USER_CLUB ? runner.publicKey : addressOfClub(clubId) ? new PublicKey(addressOfClub(clubId)!) : bots[Number(clubId.slice(1)) - 1]!;
@@ -486,7 +490,7 @@ function Settlement({ rank, season, shared, onClosed }: { rank: number; season: 
         haptic.chain();
         ping(k === 'withdraw' ? 1320 : 980);
       }, {
-        sponsor,
+        sponsor: house,
         clubs: CLUB_IDS.length,
                 existing,
         members: shared?.members,
